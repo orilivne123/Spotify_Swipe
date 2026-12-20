@@ -9,7 +9,8 @@ A tiny phone web app: shows the song currently playing on Spotify as a card. Swi
 
 ## Structure
 - The whole app is one file: `index.html` (HTML + CSS + JS, no build step, no dependencies). Icons are inlined as base64; the web app manifest is built in JS as a blob. No service worker (old ones are unregistered on load).
-- Tabs: now playing (swipe left = remove, right = like into the playlist "אהבתי מ-Swipe"), discovery mode (plays N seconds from ~40% of each track; sources: own playlist or Spotify search; optional Last.fm key for similar tracks), playlists picker, stats. Undo history (last 20) and stats log live in localStorage.
+- Look: styled after the Spotify app (dark #121212, green #1ed760, album-colour gradient, big cover art, progress bar with times, white round play button, SVG icons, icon tab bar). No Spotify logo. Version label is at the bottom of the stats tab.
+- Tabs: now playing (prev / play-pause / next; swipe left = remove, right = like into the playlist "אהבתי מ-Swipe"), discovery mode (plays N seconds from ~40% of each track; sources: own playlist or Spotify search; optional Last.fm key for similar tracks), playlists picker, stats. Undo history (last 20) and stats log live in localStorage.
 - Hosted on GitHub Pages: https://orilivne123.github.io/Spotify_Swipe/ (branch `main`, root).
 - Repo was renamed from `swipe` to `Spotify_Swipe`, so the old /swipe/ URL is 404. Deploy = commit `index.html` to `main`; Pages updates in ~1–2 minutes.
 

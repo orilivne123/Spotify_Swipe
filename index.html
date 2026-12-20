@@ -13,132 +13,190 @@
 <title>Playlist Swipe</title>
 <style>
   :root {
-    --bg: #121212; --surface: #1e1e1e; --text: #f5f5f5; --muted: #a7a7a7;
-    --green: #1ed760; --red: #ff4d5e; --radius: 22px; --tint: #121212;
+    --bg: #121212; --elev: #1f1f1f; --high: #2a2a2a; --text: #fff; --muted: #b3b3b3; --dim: #727272;
+    --green: #1ed760; --green-d: #1db954; --red: #f15e6c; --tint: #121212;
+    --art: min(calc(100vw - 48px), 360px, calc(100dvh - 400px));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font-family: -apple-system, "Segoe UI", Rubik, Arial, sans-serif; }
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Rubik, "Noto Sans Hebrew", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
   body { display: flex; flex-direction: column; align-items: center;
-    background: linear-gradient(180deg, var(--tint) 0%, var(--bg) 65%) fixed;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, var(--tint) 0%, var(--bg) 78%) fixed;
+    padding: max(10px, env(safe-area-inset-top)) 0 0;
     overscroll-behavior: none; }
-  header { width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
-  header .hbtns { display: flex; gap: 14px; }
-  header button { background: none; border: 0; color: var(--muted); font-size: 14px; cursor: pointer; }
-  main { width: 100%; max-width: 420px; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  button { font-family: inherit; }
+  svg { display: block; }
+
+  /* header */
+  header { width: 100%; max-width: 440px; display: flex; align-items: center; gap: 8px; padding: 6px 16px 10px; min-height: 52px; }
+  header .htxt { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
+  header small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .4px; font-weight: 600; }
+  header b { display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header.big .htxt { text-align: start; }
+  header.big b { font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+  header.big small { display: none; }
+  header.big #histBtn { order: 3; }
+  .ic { background: none; border: 0; color: var(--text); width: 44px; height: 44px; padding: 10px; border-radius: 50%;
+    cursor: pointer; flex: none; transition: transform .1s, color .15s, opacity .15s; }
+  .ic svg { width: 100%; height: 100%; }
+  .ic:active { transform: scale(.92); }
+  .ic[hidden] { display: none; }
+  header .ic { color: var(--muted); width: 40px; height: 40px; }
+  .ic.x { color: var(--muted); }
+  .ic.heart path { fill: none; }
+  .ic.heart.on { color: var(--green); opacity: 1 !important; }
+  .ic.heart.on path { fill: currentColor; }
+  .ic:disabled { opacity: .3; cursor: default; }
+
+  main { width: 100%; max-width: 440px; flex: 1; display: flex; flex-direction: column; min-height: 0;
+    overflow-y: auto; padding: 0 16px 16px; }
   .screen { display: none; } .screen.on { display: block; }
+  #player.on, #login.on { margin: auto 0; }
+  #discover.on { padding-top: 4px; }
 
-  /* tabs */
-  #tabs { width: 100%; max-width: 420px; display: flex; gap: 4px; margin-top: 10px; background: rgba(0,0,0,.35); border-radius: 18px; padding: 4px; }
-  #tabs button { flex: 1; background: none; border: 0; color: var(--muted); padding: 8px 2px; border-radius: 14px; font-size: 12px; cursor: pointer; line-height: 1.4; }
-  #tabs button b { display: block; font-size: 18px; font-weight: 400; }
-  #tabs button.on { background: var(--surface); color: var(--text); }
+  /* bottom tabs */
+  #tabs { width: 100%; display: flex; justify-content: center;
+    background: linear-gradient(180deg, rgba(18,18,18,0) 0%, rgba(0,0,0,.92) 38%, #000 100%);
+    padding: 18px 8px max(10px, env(safe-area-inset-bottom)); }
+  #tabs[hidden] { display: none; }
+  #tabs button { flex: 1; max-width: 110px; background: none; border: 0; color: var(--muted); padding: 2px; font-size: 11px;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 500; }
+  #tabs button svg { width: 26px; height: 26px; }
+  #tabs button.on { color: var(--text); font-weight: 700; }
+  #tabs button.on svg { stroke-width: 2.6; }
 
-  /* setup */
-  .panel { background: var(--surface); border-radius: var(--radius); padding: 22px; line-height: 1.6; }
-  .panel h2 { margin: 0 0 10px; font-size: 20px; }
-  .panel ol { padding-inline-start: 20px; margin: 8px 0 16px; }
-  .panel a { color: var(--green); }
-  .panel label { display: block; font-size: 14px; color: var(--muted); margin-top: 6px; }
-  code.copy { display: block; direction: ltr; text-align: left; background: #000; padding: 10px 12px; border-radius: 10px;
-    font-size: 13px; word-break: break-all; cursor: pointer; margin: 6px 0; }
-  input, select { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #333; background: #000;
-    color: var(--text); font-size: 15px; margin: 6px 0 14px; }
+  /* login */
+  .hero { text-align: center; padding: 20px 8px; }
+  .hero img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+  .hero h2 { font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -.8px; margin: 26px 0 12px; }
+  .hero p { color: var(--muted); font-size: 15px; line-height: 1.6; margin: 0 0 30px; }
+
+  /* forms / panels */
+  .panel { line-height: 1.5; }
+  .panel h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+  .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .panel label { display: block; font-size: 13px; font-weight: 700; color: var(--text); margin: 4px 0 6px; }
+  input, select { width: 100%; padding: 13px 14px; border-radius: 6px; border: 1px solid transparent; background: var(--high);
+    color: var(--text); font-size: 15px; margin: 0 0 16px; font-family: inherit; -webkit-appearance: none; appearance: none; }
+  select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: 18px 55%, 13px 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+  input:focus, select:focus { outline: none; border-color: var(--text); }
+  input::placeholder { color: var(--dim); }
   input.ltr { direction: ltr; }
-  input[type=checkbox] { width: auto; margin: 0 0 0 8px; }
-  .check { display: flex; align-items: center; color: var(--text) !important; margin: 0 0 14px !important; }
+  input[type=checkbox] { width: 20px; height: 20px; margin: 0 0 0 10px; padding: 0; border-radius: 4px; border: 2px solid var(--muted);
+    background: transparent; flex: none; }
+  input[type=checkbox]:checked { background: var(--green); border-color: var(--green); }
+  .check { display: flex; align-items: center; font-weight: 500 !important; color: var(--muted) !important; margin: -4px 0 18px !important; }
   .btn { width: 100%; padding: 15px; border-radius: 999px; border: 0; background: var(--green); color: #000;
-    font-weight: 700; font-size: 16px; cursor: pointer; }
-  .btn.ghost { background: transparent; color: var(--text); border: 1px solid #444; }
+    font-weight: 800; font-size: 16px; cursor: pointer; letter-spacing: .2px; transition: transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); background: var(--green-d); }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--dim); font-weight: 700; }
   .btn:disabled { opacity: .5; }
 
-  /* cards */
-  .stage { position: relative; height: min(62vh, 520px); }
-  .card { position: absolute; inset: 0; background: var(--surface); border-radius: var(--radius); overflow: hidden;
-    touch-action: pan-y; user-select: none; cursor: grab; box-shadow: 0 20px 40px rgba(0,0,0,.45);
-    display: flex; flex-direction: column; }
-  .card { will-change: transform; }
+  /* now-playing cards */
+  .stage { position: relative; height: calc(var(--art) + 76px); }
+  .card { position: absolute; inset: 0; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+    cursor: grab; display: flex; flex-direction: column; align-items: center; will-change: transform; }
   .card.anim { transition: transform .32s cubic-bezier(.2,.8,.25,1), opacity .32s ease; }
   .card.leaving { pointer-events: none; z-index: 2; }
   .card.enter { animation: cardIn .3s ease-out; }
-  @keyframes cardIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-  .glow { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 1; }
-  .card img { width: 100%; aspect-ratio: 1; object-fit: cover; pointer-events: none; background: #2a2a2a; }
-  .meta { padding: 16px 18px; flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-  .title { font-size: 21px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .artist { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pl { margin-top: auto; font-size: 13px; color: var(--muted); }
-  .pl b { color: var(--text); font-weight: 600; }
-  .stamp { position: absolute; top: 24px; padding: 6px 14px; border: 3px solid; border-radius: 10px;
-    font-weight: 800; font-size: 22px; opacity: 0; }
-  .stamp.no { right: 20px; color: var(--red); border-color: var(--red); transform: rotate(12deg); }
-  .stamp.yes { left: 20px; color: var(--green); border-color: var(--green); transform: rotate(-12deg); }
-  .badge { position: absolute; top: 14px; left: 14px; background: rgba(0,0,0,.6); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
-  .bar { height: 5px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 10px; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--green); }
-  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; text-align: center;
-    color: var(--muted); padding: 30px; line-height: 1.7; }
-  .controls { display: flex; justify-content: center; gap: 22px; margin-top: 18px; }
-  .round { width: 62px; height: 62px; border-radius: 50%; border: 0; font-size: 24px; cursor: pointer;
-    background: var(--surface); color: var(--text); box-shadow: 0 6px 16px rgba(0,0,0,.4); }
-  .round.x { color: var(--red); }
-  .round.heart { color: var(--green); }
-  .round:disabled { opacity: .35; cursor: default; }
-  .hint { text-align: center; color: var(--muted); font-size: 13px; margin-top: 12px; }
+  @keyframes cardIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  .card img { width: var(--art); height: var(--art); object-fit: cover; pointer-events: none; background: var(--high);
+    border-radius: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+  .glow { position: absolute; top: 0; width: var(--art); height: var(--art); border-radius: 8px; opacity: 0; pointer-events: none; z-index: 1; }
+  .meta { width: var(--art); padding: 20px 0 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+  .title { font-size: 22px; font-weight: 800; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .artist { color: var(--muted); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stamp { position: absolute; top: 22px; padding: 6px 16px; border-radius: 999px; font-weight: 800; font-size: 18px; opacity: 0; z-index: 2;
+    box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .stamp.no { right: calc(50% - var(--art) / 2 + 16px); background: var(--red); color: #fff; }
+  .stamp.yes { left: calc(50% - var(--art) / 2 + 16px); background: var(--green); color: #000; }
+  .badge { position: absolute; top: 12px; left: calc(50% - var(--art) / 2 + 12px); background: rgba(0,0,0,.7); border-radius: 999px;
+    padding: 4px 12px; font-size: 13px; font-weight: 700; z-index: 2; }
+  .bar, .pbar { height: 4px; background: rgba(255,255,255,.25); border-radius: 4px; overflow: hidden; margin-top: 14px; direction: ltr; }
+  .bar i, .pbar i { display: block; height: 100%; width: 0; background: var(--text); border-radius: 4px; }
+  .prog { width: var(--art); margin: 0 auto; }
+  .prog[hidden] { display: none; }
+  .pbar { margin-top: 4px; }
+  .ptimes { display: flex; justify-content: space-between; direction: ltr; font-size: 11px; color: var(--muted); margin-top: 6px;
+    font-variant-numeric: tabular-nums; }
+  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+    text-align: center; color: var(--muted); padding: 30px; line-height: 1.7; font-size: 15px; }
+  .empty b { color: var(--text); font-size: 20px; font-weight: 800; }
+  .controls { display: flex; justify-content: space-between; align-items: center; direction: ltr;
+    width: var(--art); max-width: 100%; margin: 14px auto 0; }
+  .controls .ic { width: 48px; height: 48px; padding: 11px; }
+  .play { width: 66px; height: 66px; border-radius: 50%; border: 0; background: var(--text); color: #000; padding: 20px; cursor: pointer;
+    flex: none; transition: transform .1s; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .play svg { width: 100%; height: 100%; }
+  .play:active { transform: scale(.94); }
+  .play:disabled { opacity: .35; cursor: default; }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 14px; min-height: 16px; }
 
-  /* lists */
-  .list { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-  .row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 14px; padding: 10px; }
-  .row img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #2a2a2a; }
-  .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row .nm small { display: block; color: var(--muted); }
-  .row button { background: #2d2d2d; color: var(--text); border: 0; border-radius: 999px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
-  .row button.g { background: var(--green); color: #000; font-weight: 700; }
+  /* library rows */
+  .list { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-radius: 6px; }
+  .row img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: var(--high); flex: none; }
+  .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+  .row .nm small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; }
+  .row button { background: none; border: 1px solid var(--dim); color: var(--text); border-radius: 999px; padding: 7px 14px; font-size: 13px;
+    font-weight: 700; cursor: pointer; flex: none; }
+  .row button.g { background: var(--green); border-color: var(--green); color: #000; }
+  .row .pbtn { width: 42px; height: 42px; padding: 12px; border: 0; background: var(--green); color: #000; border-radius: 50%; }
+  .row .pbtn svg { width: 100%; height: 100%; }
+  .row .ic { width: 40px; height: 40px; color: var(--muted); border: 0; padding: 9px; }
+  .chips { display: flex; gap: 8px; margin: 0 0 14px; }
+  .chips span { background: var(--high); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; }
 
   /* stats */
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .tile { background: var(--surface); border-radius: 16px; padding: 14px; text-align: center; }
-  .tile b { display: block; font-size: 30px; color: var(--green); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .tile { background: var(--elev); border-radius: 8px; padding: 16px 14px; }
+  .tile b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+  .tile:first-child b, .tile:nth-child(2) b { color: var(--green); }
   .tile span { font-size: 13px; color: var(--muted); }
-  .top { background: var(--surface); border-radius: 16px; padding: 14px; }
-  .top h3 { margin: 0 0 8px; font-size: 15px; }
-  .top div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+  .top { background: var(--elev); border-radius: 8px; padding: 16px 14px; }
+  .top h3 { margin: 0 0 10px; font-size: 16px; font-weight: 800; }
+  .top div { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 15px; gap: 12px; }
+  .top div + div { border-top: 1px solid rgba(255,255,255,.07); }
+  .top div span:first-child { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+  .top div span:first-child i { font-style: normal; color: var(--muted); width: 14px; font-weight: 700; }
+  .top div span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
 
   /* sheet */
-  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
   .sheet[hidden] { display: none; }
-  .sheetBox { width: 100%; max-width: 420px; background: var(--surface); border-radius: 22px 22px 0 0; padding: 18px; max-height: 75vh; display: flex; flex-direction: column; gap: 10px; }
-  .sheetBox h3 { margin: 0; }
-  .sheetBox .list { max-height: 50vh; }
+  .sheetBox { width: 100%; max-width: 440px; background: #282828; border-radius: 12px 12px 0 0;
+    padding: 10px 16px max(16px, env(safe-area-inset-bottom)); max-height: 78vh; display: flex; flex-direction: column; gap: 10px; }
+  .sheetBox::before { content: ''; width: 36px; height: 4px; border-radius: 4px; background: #555; align-self: center; margin-bottom: 4px; }
+  .sheetBox h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  .sheetBox .list { max-height: 52vh; overflow-y: auto; }
 
-  .toast { position: fixed; left: 50%; bottom: max(90px, env(safe-area-inset-bottom)); transform: translate(-50%, 240%);
-    background: #fff; color: #000; border-radius: 14px; padding: 12px 16px; display: flex; gap: 14px; align-items: center;
-    font-size: 14px; transition: transform .25s ease, opacity .25s ease; max-width: calc(100% - 32px); z-index: 30;
-    opacity: 0; pointer-events: none; }
+  .toast { position: fixed; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); transform: translate(-50%, 30px);
+    background: #fff; color: #000; border-radius: 8px; padding: 12px 16px; display: flex; gap: 14px; align-items: center;
+    font-size: 14px; font-weight: 600; transition: transform .25s ease, opacity .25s ease; width: max-content; max-width: calc(100% - 32px);
+    z-index: 30; opacity: 0; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .toast.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
   .toast button { background: none; border: 0; color: #0a7d3b; font-weight: 800; font-size: 14px; cursor: pointer; }
   .log { direction: rtl; text-align: right; font-size: 11px; color: var(--muted); white-space: pre-wrap; margin: 8px 0 0; max-height: 150px; overflow: auto; font-family: inherit; }
-  #ver { font-size: 11px; color: var(--muted); font-weight: 400; margin-inline-start: 6px; }
+  #ver { font-size: 11px; color: var(--dim); text-align: center; margin-top: 18px; }
   .hap { position: fixed; opacity: 0; pointer-events: none; top: -50px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>🎧 Playlist Swipe<span id="ver">v9</span></h1>
-  <div class="hbtns">
-    <button id="histBtn" hidden title="שירים שהסרת">🕘 היסטוריה</button>
-    <button id="logout" hidden>התנתקות</button>
-  </div>
+<header id="hdr">
+  <button class="ic" id="histBtn" hidden title="שירים שהסרת" aria-label="שירים שהסרת"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+  <div class="htxt"><small id="hSub"></small><b id="hTitle"></b></div>
+  <button class="ic" id="logout" hidden title="התנתקות" aria-label="התנתקות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></button>
 </header>
 
 <main>
   <!-- Login screen -->
   <section id="login" class="screen">
-    <div class="panel" style="text-align:center">
-      <h2>מתחברים לספוטיפיי</h2>
-      <p style="color:var(--muted)">נגן פלייליסט בספוטיפיי, וכאן תחליק שמאלה על שיר שלא אהבת וימינה על שיר שאהבת.</p>
+    <div class="hero">
+      <img id="heroIcon" alt="">
+      <h2>השירים שלך.<br>החלקה אחת.</h2>
+      <p>נגן פלייליסט בספוטיפיי, וכאן תחליק שמאלה על שיר שלא אהבת וימינה על שיר שאהבת.</p>
       <button class="btn" id="loginBtn">התחברות עם Spotify</button>
     </div>
   </section>
@@ -148,11 +206,16 @@
     <div class="stage" id="stage">
       <div class="empty" id="empty">טוען…</div>
     </div>
+    <div class="prog" id="prog" hidden>
+      <div class="pbar"><i id="progI"></i></div>
+      <div class="ptimes"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    </div>
     <div class="controls">
-      <button class="round x" id="removeBtn" title="הסרה מהפלייליסט" disabled>✕</button>
-      <button class="round" id="pauseBtn" title="עצירה / המשך" disabled>⏸</button>
-      <button class="round" id="skipBtn" title="דילוג בלי להסיר" disabled>⏭</button>
-      <button class="round heart" id="likeBtn" title="אהבתי" disabled>♥</button>
+      <button class="ic x" id="removeBtn" title="הסרה מהפלייליסט" aria-label="הסרה מהפלייליסט" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button>
+      <button class="ic" id="prevBtn" title="השיר הקודם" aria-label="השיר הקודם" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5.5v13a1 1 0 0 1-1.53.85L7 13.2V18a1 1 0 0 1-2 0V6a1 1 0 0 1 2 0v4.8l9.47-6.15A1 1 0 0 1 18 5.5z"/></svg></button>
+      <button class="play" id="pauseBtn" title="עצירה / המשך" aria-label="עצירה / המשך" disabled></button>
+      <button class="ic" id="skipBtn" title="דילוג בלי להסיר" aria-label="דילוג בלי להסיר" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5.5v13a1 1 0 0 0 1.53.85L17 13.2V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.8L7.53 4.65A1 1 0 0 0 6 5.5z"/></svg></button>
+      <button class="ic heart" id="likeBtn" title="אהבתי" aria-label="אהבתי" disabled><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button>
     </div>
     <div class="hint" id="hint"></div>
   </section>
@@ -160,8 +223,7 @@
   <!-- Discover -->
   <section id="discover" class="screen">
     <div class="panel" id="dSetup">
-      <h2>🔍 מצב גילוי</h2>
-      <p style="margin:0 0 8px;color:var(--muted)">כל שיר מתנגן כמה שניות מאמצע השיר. ימינה = שמור ב„אהבתי מ־Swipe", שמאלה = הבא.</p>
+      <p class="sub">כל שיר מתנגן כמה שניות מאמצע השיר. ימינה = נשמר ב„אהבתי מ־Swipe", שמאלה = הבא.</p>
       <label>מאיפה לגלות?</label>
       <select id="dType">
         <option value="playlist">פלייליסט שלי (מיון / ניקוי)</option>
@@ -183,10 +245,10 @@
     <div id="dRun" hidden>
       <div class="stage" id="dStage"></div>
       <div class="controls">
-        <button class="round x" id="dNo" title="הבא">✕</button>
-        <button class="round" id="dPause" title="עצירה / המשך">⏸</button>
-        <button class="round" id="dJump" title="קפוץ קדימה בשיר">⏩</button>
-        <button class="round heart" id="dYes" title="אהבתי">♥</button>
+        <button class="ic x" id="dNo" title="הבא" aria-label="הבא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="play" id="dPause" title="עצירה / המשך" aria-label="עצירה / המשך"></button>
+        <button class="ic" id="dJump" title="קפוץ קדימה בשיר" aria-label="קפוץ קדימה בשיר"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5v11a1 1 0 0 0 1.6.8L12 13v4.5a1 1 0 0 0 1.6.8l7.3-5.5a1 1 0 0 0 0-1.6l-7.3-5.5A1 1 0 0 0 12 6.5V11L4.6 5.7A1 1 0 0 0 3 6.5z"/></svg></button>
+        <button class="ic heart" id="dYes" title="אהבתי" aria-label="אהבתי"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button>
       </div>
       <div class="hint" id="dHint"></div>
       <pre class="log" id="dLog"></pre>
@@ -196,28 +258,27 @@
 
   <!-- Playlists -->
   <section id="lists" class="screen">
-    <div class="panel" style="padding:14px">
-      <h2 style="font-size:18px">📂 הפלייליסטים שלי</h2>
-      <div class="list" id="plRows">טוען…</div>
-    </div>
+    <div class="chips"><span>פלייליסטים</span></div>
+    <div class="list" id="plRows">טוען…</div>
   </section>
 
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
+    <div id="ver">Swipe v10</div>
   </section>
 </main>
 
 <nav id="tabs" hidden>
-  <button data-tab="player"><b>🎧</b>עכשיו</button>
-  <button data-tab="discover"><b>🔍</b>גילוי</button>
-  <button data-tab="lists"><b>📂</b>פלייליסטים</button>
-  <button data-tab="stats"><b>📊</b>סטטיסטיקות</button>
+  <button data-tab="player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>עכשיו</button>
+  <button data-tab="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>גילוי</button>
+  <button data-tab="lists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 4.5l6 15"/></svg>הספרייה שלך</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>סטטיסטיקות</button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheetBox">
-    <h3>🕘 שירים שהסרת</h3>
+    <h3>שירים שהסרת</h3>
     <div class="list" id="histList"></div>
     <button class="btn ghost" id="closeSheet">סגירה</button>
   </div>
@@ -242,6 +303,10 @@
   const LIKES_NAME = 'אהבתי מ-Swipe';
   const SCREENS = ['login', 'player', 'discover', 'lists', 'stats'];
   const APP_SCREENS = ['player', 'discover', 'lists', 'stats'];
+  const SCREEN_TITLES = { login: '', player: '', discover: 'גילוי', lists: 'הספרייה שלך', stats: 'הסטטיסטיקות שלך' };
+  const IC_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.52.85l12-7.4a1 1 0 0 0 0-1.7l-12-7.4A1 1 0 0 0 7 4.6z"/></svg>';
+  const IC_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3.5" width="5" height="17" rx="1.2"/><rect x="14" y="3.5" width="5" height="17" rx="1.2"/></svg>';
+  const IC_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>';
 
   // ---------- small storage helpers (never crash if storage is blocked) ----------
   const store = {
@@ -263,6 +328,10 @@
     const inApp = APP_SCREENS.includes(screen);
     $('logout').hidden = !inApp; $('histBtn').hidden = !inApp; $('tabs').hidden = !inApp;
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === screen));
+    $('hdr').classList.toggle('big', screen !== 'player');
+    $('hSub').textContent = '';
+    $('hTitle').textContent = SCREEN_TITLES[screen] || '';
+    if (screen === 'player') { setHeader(); tint(current?.image); } else setTint(null);
     if (screen === 'player') startPolling(); else stopPolling();
     if (screen !== 'discover') dPause();
     if (screen === 'lists') renderLists();
@@ -604,6 +673,8 @@
       const d = await api('/me/player/currently-playing');
       if (!d || !d.item || d.item.type !== 'track') { current = null; render(); return; }
       setPlaying(d.is_playing !== false);
+      prog = { ms: d.progress_ms || 0, dur: d.item.duration_ms || 0, at: Date.now() };
+      drawProg();
       if (current && current.uri === d.item.uri) return; // nothing changed
       const t = d.item;
       const next = { ...normTrack(t), playlistId: null, playlistName: null, canEdit: false };
@@ -621,8 +692,27 @@
       else if (e.message === 'not logged in') logout();
     }
   }
-  function startPolling() { stopPolling(); poll(); pollTimer = setInterval(poll, 3000); }
-  function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+  function startPolling() { stopPolling(); poll(); pollTimer = setInterval(poll, 3000); progTimer = setInterval(drawProg, 500); }
+  function stopPolling() { clearInterval(pollTimer); pollTimer = null; clearInterval(progTimer); progTimer = null; }
+
+  // ---------- progress bar (between polls it moves on its own) ----------
+  let prog = null, progTimer = null;
+  const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function drawProg() {
+    $('prog').hidden = !current || !prog || !prog.dur;
+    if ($('prog').hidden) return;
+    const ms = Math.min(prog.dur, prog.ms + (playing ? Date.now() - prog.at : 0));
+    $('progI').style.width = (ms * 100 / prog.dur) + '%';
+    $('tCur').textContent = mmss(ms);
+    $('tDur').textContent = mmss(prog.dur);
+  }
+
+  // ---------- header above the album art ----------
+  function setHeader() {
+    if (currentScreen !== 'player') return;
+    $('hSub').textContent = current?.playlistName ? 'מתנגן מהפלייליסט' : (current ? 'מתנגן עכשיו' : '');
+    $('hTitle').textContent = current ? (current.playlistName || 'Swipe') : 'Swipe';
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopPolling(); else if (currentScreen === 'player') startPolling();
   });
@@ -633,22 +723,26 @@
     const liked = !!current && likedSet.has(current.uri);
     $('removeBtn').disabled = !(current && current.canEdit);
     $('skipBtn').disabled = !current;
+    $('prevBtn').disabled = !current;
     $('pauseBtn').disabled = !current;
     $('likeBtn').disabled = !current || liked;
+    $('likeBtn').classList.toggle('on', liked);
+    setHeader();
+    drawProg();
     if (!current) {
-      stage.insertAdjacentHTML('beforeend', '<div class="empty">שום דבר לא מתנגן כרגע.<br>פתח את ספוטיפיי והפעל פלייליסט שלך 🎶<br>או בחר פלייליסט בלשונית „פלייליסטים"</div>');
+      stage.insertAdjacentHTML('beforeend', '<div class="empty"><b>שום דבר לא מתנגן כרגע</b>פתח את ספוטיפיי והפעל פלייליסט שלך,<br>או בחר פלייליסט בלשונית „הספרייה שלך"</div>');
       $('hint').textContent = '';
       return;
     }
-    let plLine;
-    if (!current.playlistId) plLine = 'השיר לא מתנגן מתוך פלייליסט – אפשר רק לדלג או לאהוב';
-    else if (!current.canEdit) plLine = `מתנגן מ־<b>${esc(current.playlistName)}</b> – לא פלייליסט שלך, אפשר רק לדלג`;
-    else plLine = `מתנגן מ־<b>${esc(current.playlistName)}</b>`;
-    $('hint').textContent = (current.canEdit ? 'שמאלה = הסרה מהפלייליסט · ' : '') + (liked ? 'כבר שמור ב„אהבתי" 💚' : 'ימינה = אהבתי');
+    let what;
+    if (!current.playlistId) what = 'לא מתנגן מפלייליסט – אפשר רק לדלג או לאהוב';
+    else if (!current.canEdit) what = 'זה לא פלייליסט שלך – אפשר רק לדלג או לאהוב';
+    else what = 'החלק שמאלה כדי להסיר מהפלייליסט';
+    $('hint').textContent = what + (liked ? ' · כבר שמור ב„אהבתי"' : ' · ימינה = אהבתי');
 
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = cardHTML(current, { noText: 'להסיר', extra: `<div class="pl">${plLine}</div>`, badge: liked ? '💚 שמור' : '' });
+    card.innerHTML = cardHTML(current, { noText: 'להסיר', extra: '', badge: '' });
     addCard(stage, card);
     attachSwipe(card, {
       left: current.canEdit ? removeCurrent : null,
@@ -705,9 +799,11 @@
 
   let playing = true;
   function setPlaying(p) {
+    if (prog && playing && !p) { prog.ms += Date.now() - prog.at; prog.at = Date.now(); }
+    if (prog && !playing && p) prog.at = Date.now();
     playing = p;
-    $('pauseBtn').textContent = p ? '⏸' : '▶';
-    $('dPause').textContent = p ? '⏸' : '▶';
+    $('pauseBtn').innerHTML = p ? IC_PAUSE : IC_PLAY;
+    $('dPause').innerHTML = p ? IC_PAUSE : IC_PLAY;
   }
   async function togglePause() {
     const wasPlaying = playing;
@@ -716,6 +812,14 @@
       else await api('/me/player/play', { method: 'PUT' });
       setPlaying(!wasPlaying);
     } catch { toast('העצירה נכשלה – ודא שספוטיפיי פתוח'); }
+  }
+
+  async function prev() {
+    if (!current || busy) return;
+    busy = true;
+    try { await api('/me/player/previous', { method: 'POST' }); }
+    catch { toast('החזרה לשיר הקודם נכשלה – ודא שספוטיפיי פתוח ומנגן'); }
+    finally { busy = false; setTimeout(poll, 700); }
   }
 
   async function skip() {
@@ -746,9 +850,9 @@
       const pls = await loadPlaylists();
       box.innerHTML = pls.map(p => `
         <div class="row"><img src="${esc(p.image)}" alt="">
-          <div class="nm">${esc(p.name)}${p.own ? '' : '<small>לא שלך</small>'}</div>
-          <button class="g" data-play="${esc(p.id)}">▶ נגן</button>
-          ${p.own ? `<button data-disc="${esc(p.id)}">🔍</button>` : ''}
+          <div class="nm">${esc(p.name)}<small>פלייליסט${p.own ? '' : ' · לא שלך'}</small></div>
+          ${p.own ? `<button class="ic" data-disc="${esc(p.id)}" title="גילוי מהפלייליסט" aria-label="גילוי מהפלייליסט">${IC_SEARCH}</button>` : ''}
+          <button class="pbtn" data-play="${esc(p.id)}" title="נגן" aria-label="נגן">${IC_PLAY}</button>
         </div>`).join('') || 'לא נמצאו פלייליסטים';
       box.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playPlaylist(b.dataset.play));
       box.querySelectorAll('[data-disc]').forEach(b => b.onclick = () => { $('dType').value = 'playlist'; syncDType(); show('discover'); $('dList').value = b.dataset.disc; });
@@ -783,7 +887,7 @@
         <div class="tile"><b>${keptPct}%</b><span>מהם נשמרו</span></div>
       </div>
       <div class="top"><h3>האמנים שהכי הסרת / דילגת עליהם</h3>
-        ${top.length ? top.map(([a, c]) => `<div><span>${esc(a)}</span><span>${c}</span></div>`).join('') : '<span style="color:var(--muted)">עדיין אין נתונים</span>'}
+        ${top.length ? top.map(([a, c], i) => `<div><span><i>${i + 1}</i>${esc(a)}</span><span>${c}</span></div>`).join('') : '<span style="color:var(--muted)">עדיין אין נתונים</span>'}
       </div>`;
   }
 
@@ -1070,6 +1174,7 @@
     removeCurrent();
   };
   $('skipBtn').onclick = skip;
+  $('prevBtn').onclick = prev;
   $('likeBtn').onclick = () => {
     if (current && !likedSet.has(current.uri)) { flyOut(document.querySelector('#stage .card'), 1); haptic(25); }
     likeCurrent();
@@ -1083,6 +1188,8 @@
   $('dPause').onclick = dTogglePause;
   $('pauseBtn').onclick = togglePause;
   $('dStop').onclick = dStop;
+  $('heroIcon').src = ICON192;
+  setPlaying(true);
 
   // ---------- boot ----------
   // Web app manifest (home-screen name and icons), built here so the whole app is one file.
