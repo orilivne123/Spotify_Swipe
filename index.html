@@ -13,9 +13,9 @@
 <title>Playlist Swipe</title>
 <style>
   :root {
-    --bg: #121212; --elev: #1f1f1f; --high: #2a2a2a; --text: #fff; --muted: #b3b3b3; --dim: #727272;
+    --bg: #121212; --elev: #1f1f1f; --high: #2a2a2a; --text: #fff; --muted: #b3b3b3; --dim: #a0a0a0;
     --green: #1ed760; --green-d: #1db954; --red: #f15e6c; --tint: #121212;
-    --art: min(calc(100vw - 48px), 360px, calc(100dvh - 400px));
+    --art: min(calc(100vw - 48px), 360px, calc(100dvh - 400px - 6 * (1rem - 17px)));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -31,10 +31,10 @@
   /* header */
   header { width: 100%; max-width: 440px; display: flex; align-items: center; gap: 8px; padding: 6px 16px 10px; min-height: 52px; }
   header .htxt { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
-  header small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .4px; font-weight: 600; }
-  header b { display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header small { display: block; font-size: 0.7059rem; color: var(--muted); letter-spacing: .4px; font-weight: 600; }
+  header b { display: block; font-size: 0.8235rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header.big .htxt { text-align: start; }
-  header.big b { font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+  header.big b { font-size: 1.4118rem; font-weight: 800; letter-spacing: -.3px; }
   header.big small { display: none; }
   header.big #histBtn { order: 3; }
   .ic { background: none; border: 0; color: var(--text); width: 44px; height: 44px; padding: 10px; border-radius: 50%;
@@ -42,7 +42,7 @@
   .ic svg { width: 100%; height: 100%; }
   .ic:active { transform: scale(.92); }
   .ic[hidden] { display: none; }
-  header .ic { color: var(--muted); width: 40px; height: 40px; }
+  header .ic { color: var(--muted); width: 44px; height: 44px; padding: 11px; }
   .ic.x { color: var(--muted); }
   .ic.heart path { fill: none; }
   .ic.heart.on { color: var(--green); opacity: 1 !important; }
@@ -60,7 +60,7 @@
     background: linear-gradient(180deg, rgba(18,18,18,0) 0%, rgba(0,0,0,.92) 38%, #000 100%);
     padding: 18px 8px max(10px, env(safe-area-inset-bottom)); }
   #tabs[hidden] { display: none; }
-  #tabs button { flex: 1; max-width: 110px; background: none; border: 0; color: var(--muted); padding: 2px; font-size: 11px;
+  #tabs button { flex: 1; max-width: 110px; background: none; border: 0; color: var(--muted); padding: 2px; font-size: 0.7059rem;
     cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 500; }
   #tabs button svg { width: 26px; height: 26px; }
   #tabs button.on { color: var(--text); font-weight: 700; }
@@ -69,16 +69,16 @@
   /* login */
   .hero { text-align: center; padding: 20px 8px; }
   .hero img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
-  .hero h2 { font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -.8px; margin: 26px 0 12px; }
-  .hero p { color: var(--muted); font-size: 15px; line-height: 1.6; margin: 0 0 30px; }
+  .hero h2 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.8px; margin: 26px 0 12px; }
+  .hero p { color: var(--muted); font-size: 0.8824rem; line-height: 1.6; margin: 0 0 30px; }
 
   /* forms / panels */
   .panel { line-height: 1.5; }
-  .panel h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
-  .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
-  .panel label { display: block; font-size: 13px; font-weight: 700; color: var(--text); margin: 4px 0 6px; }
+  .panel h2 { margin: 0 0 6px; font-size: 1.4118rem; font-weight: 800; letter-spacing: -.3px; }
+  .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: 0.8235rem; }
+  .panel label { display: block; font-size: 0.7647rem; font-weight: 700; color: var(--text); margin: 4px 0 6px; }
   input, select { width: 100%; padding: 13px 14px; border-radius: 6px; border: 1px solid transparent; background: var(--high);
-    color: var(--text); font-size: 15px; margin: 0 0 16px; font-family: inherit; -webkit-appearance: none; appearance: none; }
+    color: var(--text); font-size: 0.8824rem; margin: 0 0 16px; font-family: inherit; -webkit-appearance: none; appearance: none; }
   select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
     background-position: 18px 55%, 13px 55%; background-size: 5px 5px; background-repeat: no-repeat; }
   input:focus, select:focus { outline: none; border-color: var(--text); }
@@ -89,13 +89,13 @@
   input[type=checkbox]:checked { background: var(--green); border-color: var(--green); }
   .check { display: flex; align-items: center; font-weight: 500 !important; color: var(--muted) !important; margin: -4px 0 18px !important; }
   .btn { width: 100%; padding: 15px; border-radius: 999px; border: 0; background: var(--green); color: #000;
-    font-weight: 800; font-size: 16px; cursor: pointer; letter-spacing: .2px; transition: transform .1s, background .15s; }
+    font-weight: 800; font-size: 0.9412rem; cursor: pointer; letter-spacing: .2px; transition: transform .1s, background .15s; }
   .btn:active { transform: scale(.97); background: var(--green-d); }
   .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--dim); font-weight: 700; }
   .btn:disabled { opacity: .5; }
 
   /* now-playing cards */
-  .stage { position: relative; height: calc(var(--art) + 76px); }
+  .stage { position: relative; height: calc(var(--art) + 20px + 3.6rem); }
   .card { position: absolute; inset: 0; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     cursor: grab; display: flex; flex-direction: column; align-items: center; will-change: transform; }
   .card.anim { transition: transform .32s cubic-bezier(.2,.8,.25,1), opacity .32s ease; }
@@ -106,24 +106,24 @@
     border-radius: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
   .glow { position: absolute; top: 0; width: var(--art); height: var(--art); border-radius: 8px; opacity: 0; pointer-events: none; z-index: 1; }
   .meta { width: var(--art); padding: 20px 0 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
-  .title { font-size: 22px; font-weight: 800; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .artist { color: var(--muted); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stamp { position: absolute; top: 22px; padding: 6px 16px; border-radius: 999px; font-weight: 800; font-size: 18px; opacity: 0; z-index: 2;
+  .title { font-size: 1.2941rem; font-weight: 800; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .artist { color: var(--muted); font-size: 0.9412rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stamp { position: absolute; top: 22px; padding: 6px 16px; border-radius: 999px; font-weight: 800; font-size: 1.0588rem; opacity: 0; z-index: 2;
     box-shadow: 0 6px 18px rgba(0,0,0,.4); }
   .stamp.no { right: calc(50% - var(--art) / 2 + 16px); background: var(--red); color: #fff; }
   .stamp.yes { left: calc(50% - var(--art) / 2 + 16px); background: var(--green); color: #000; }
   .badge { position: absolute; top: 12px; left: calc(50% - var(--art) / 2 + 12px); background: rgba(0,0,0,.7); border-radius: 999px;
-    padding: 4px 12px; font-size: 13px; font-weight: 700; z-index: 2; }
+    padding: 4px 12px; font-size: 0.7647rem; font-weight: 700; z-index: 2; }
   .bar, .pbar { height: 4px; background: rgba(255,255,255,.25); border-radius: 4px; overflow: hidden; margin-top: 14px; direction: ltr; }
   .bar i, .pbar i { display: block; height: 100%; width: 0; background: var(--text); border-radius: 4px; }
   .prog { width: var(--art); margin: 0 auto; }
   .prog[hidden] { display: none; }
   .pbar { margin-top: 4px; }
-  .ptimes { display: flex; justify-content: space-between; direction: ltr; font-size: 11px; color: var(--muted); margin-top: 6px;
+  .ptimes { display: flex; justify-content: space-between; direction: ltr; font-size: 0.7059rem; color: var(--muted); margin-top: 6px;
     font-variant-numeric: tabular-nums; }
   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
-    text-align: center; color: var(--muted); padding: 30px; line-height: 1.7; font-size: 15px; }
-  .empty b { color: var(--text); font-size: 20px; font-weight: 800; }
+    text-align: center; color: var(--muted); padding: 30px; line-height: 1.7; font-size: 0.8824rem; }
+  .empty b { color: var(--text); font-size: 1.1765rem; font-weight: 800; }
   .controls { display: flex; justify-content: space-between; align-items: center; direction: ltr;
     width: var(--art); max-width: 100%; margin: 14px auto 0; }
   .controls .ic { width: 48px; height: 48px; padding: 11px; }
@@ -132,15 +132,15 @@
   .play svg { width: 100%; height: 100%; }
   .play:active { transform: scale(.94); }
   .play:disabled { opacity: .35; cursor: default; }
-  .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 14px; min-height: 16px; }
+  .hint { text-align: center; color: var(--muted); font-size: 0.7059rem; margin-top: 14px; min-height: 16px; }
 
   /* library rows */
   .list { display: flex; flex-direction: column; gap: 4px; }
   .row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-radius: 6px; }
   .row img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: var(--high); flex: none; }
-  .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
-  .row .nm small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; }
-  .row button { background: none; border: 1px solid var(--dim); color: var(--text); border-radius: 999px; padding: 7px 14px; font-size: 13px;
+  .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8824rem; font-weight: 600; }
+  .row .nm small { display: block; color: var(--muted); font-size: 0.7647rem; font-weight: 400; margin-top: 2px; }
+  .row button { background: none; border: 1px solid var(--dim); color: var(--text); border-radius: 999px; padding: 7px 14px; font-size: 0.7647rem;
     font-weight: 700; cursor: pointer; flex: none; }
   .row button.g { background: var(--green); border-color: var(--green); color: #000; }
   .row .pbtn { width: 42px; height: 42px; padding: 12px; border: 0; background: var(--green); color: #000; border-radius: 50%; }
@@ -148,48 +148,48 @@
   .row .ic { width: 40px; height: 40px; color: var(--muted); border: 0; padding: 9px; }
   .chips { display: flex; gap: 8px; margin: 0 0 14px; }
   .chips span, .chips button { background: var(--high); color: var(--text); border: 0; border-radius: 999px; padding: 7px 14px;
-    font-size: 13px; font-weight: 600; cursor: pointer; }
+    font-size: 0.7647rem; font-weight: 600; cursor: pointer; }
   .chips button.on { background: var(--green); color: #000; }
 
   /* track rows with a link back to Spotify (moments + snapshot) */
-  .olink { flex: none; color: var(--text); text-decoration: none; font-size: 12px; font-weight: 700; border: 1px solid var(--dim);
+  .olink { flex: none; color: var(--text); text-decoration: none; font-size: 0.7059rem; font-weight: 700; border: 1px solid var(--dim);
     border-radius: 999px; padding: 6px 10px; white-space: nowrap; }
   .olink:active { transform: scale(.96); }
-  .row .when { display: block; color: var(--green); font-size: 12px; font-weight: 700; margin-top: 2px; }
-  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; line-height: 1.5; }
-  .note { color: var(--dim); font-size: 12px; margin: 14px 0 0; line-height: 1.5; }
-  .msg { background: var(--elev); border-radius: 8px; padding: 16px; color: var(--muted); line-height: 1.6; font-size: 14px; }
-  .msg b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+  .row .when { display: block; color: var(--green); font-size: 0.7059rem; font-weight: 700; margin-top: 2px; }
+  .sub { color: var(--muted); font-size: 0.8235rem; margin: 0 0 14px; line-height: 1.5; }
+  .note { color: var(--dim); font-size: 0.7059rem; margin: 14px 0 0; line-height: 1.5; }
+  .msg { background: var(--elev); border-radius: 8px; padding: 16px; color: var(--muted); line-height: 1.6; font-size: 0.8235rem; }
+  .msg b { display: block; color: var(--text); font-size: 0.9412rem; margin-bottom: 4px; }
   .msg .btn { margin-top: 12px; }
-  .sectionH { font-size: 18px; font-weight: 800; margin: 4px 0 10px; }
+  .sectionH { font-size: 1.0588rem; font-weight: 800; margin: 4px 0 10px; }
   .timeRow { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
-  .timeRow input { margin: 0; flex: 1; direction: ltr; text-align: center; font-size: 20px; font-weight: 700; }
+  .timeRow input { margin: 0; flex: 1; direction: ltr; text-align: center; font-size: 1.1765rem; font-weight: 700; }
   .timeRow .btn { width: auto; padding: 13px 26px; flex: none; }
   .loadbar { height: 4px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; direction: ltr; }
   .loadbar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .2s; }
   .snapCard { display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg, #2d4a3a, var(--elev) 70%);
     border-radius: 8px; padding: 14px; margin: 0 0 18px; cursor: pointer; border: 0; width: 100%; text-align: start; color: var(--text); }
   .snapCard .sArt { width: 56px; height: 56px; border-radius: 4px; background: var(--green); color: #000; padding: 14px; flex: none; }
-  .snapCard b { display: block; font-size: 15px; }
-  .snapCard small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .snapCard b { display: block; font-size: 0.8824rem; }
+  .snapCard small { display: block; color: var(--muted); font-size: 0.7647rem; margin-top: 2px; }
   #snapBody { overflow-y: auto; min-height: 0; flex: 1; }
   #snapBody .list { max-height: none; }
-  #snapBody label { display: block; font-size: 13px; font-weight: 700; margin: 4px 0 6px; }
+  #snapBody label { display: block; font-size: 0.7647rem; font-weight: 700; margin: 4px 0 6px; }
   .done { text-align: center; padding: 18px 4px 6px; }
   .done .tick { width: 64px; height: 64px; border-radius: 50%; background: var(--green); color: #000; padding: 16px; margin: 0 auto 14px; }
-  .done h4 { font-size: 22px; font-weight: 800; margin: 0 0 6px; }
+  .done h4 { font-size: 1.2941rem; font-weight: 800; margin: 0 0 6px; }
   .done p { color: var(--muted); margin: 0 0 18px; }
   .done a.btn { display: block; text-decoration: none; margin-bottom: 10px; }
 
   /* stats */
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
   .tile { background: var(--elev); border-radius: 8px; padding: 16px 14px; }
-  .tile b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+  .tile b { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
   .tile:first-child b, .tile:nth-child(2) b { color: var(--green); }
-  .tile span { font-size: 13px; color: var(--muted); }
+  .tile span { font-size: 0.7647rem; color: var(--muted); }
   .top { background: var(--elev); border-radius: 8px; padding: 16px 14px; }
-  .top h3 { margin: 0 0 10px; font-size: 16px; font-weight: 800; }
-  .top div { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 15px; gap: 12px; }
+  .top h3 { margin: 0 0 10px; font-size: 0.9412rem; font-weight: 800; }
+  .top div { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 0.8824rem; gap: 12px; }
   .top div + div { border-top: 1px solid rgba(255,255,255,.07); }
   .top div span:first-child { display: flex; align-items: center; gap: 12px; font-weight: 600; }
   .top div span:first-child i { font-style: normal; color: var(--muted); width: 14px; font-weight: 700; }
@@ -201,18 +201,25 @@
   .sheetBox { width: 100%; max-width: 440px; background: #282828; border-radius: 12px 12px 0 0;
     padding: 10px 16px max(16px, env(safe-area-inset-bottom)); max-height: 78vh; display: flex; flex-direction: column; gap: 10px; }
   .sheetBox::before { content: ''; width: 36px; height: 4px; border-radius: 4px; background: #555; align-self: center; margin-bottom: 4px; }
-  .sheetBox h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  .sheetBox h3 { margin: 0; font-size: 1.0588rem; font-weight: 800; }
   .sheetBox .list { max-height: 52vh; overflow-y: auto; }
 
   .toast { position: fixed; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); transform: translate(-50%, 30px);
     background: #fff; color: #000; border-radius: 8px; padding: 12px 16px; display: flex; gap: 14px; align-items: center;
-    font-size: 14px; font-weight: 600; transition: transform .25s ease, opacity .25s ease; width: max-content; max-width: calc(100% - 32px);
+    font-size: 0.8235rem; font-weight: 600; transition: transform .25s ease, opacity .25s ease; width: max-content; max-width: calc(100% - 32px);
     z-index: 30; opacity: 0; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .toast.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-  .toast button { background: none; border: 0; color: #0a7d3b; font-weight: 800; font-size: 14px; cursor: pointer; }
-  .log { direction: rtl; text-align: right; font-size: 11px; color: var(--muted); white-space: pre-wrap; margin: 8px 0 0; max-height: 150px; overflow: auto; font-family: inherit; }
-  #ver { font-size: 11px; color: var(--dim); text-align: center; margin-top: 18px; }
+  .toast button { background: none; border: 0; color: #0a7d3b; font-weight: 800; font-size: 0.8235rem; cursor: pointer; }
+  .log { direction: rtl; text-align: right; font-size: 0.7059rem; color: var(--muted); white-space: pre-wrap; margin: 8px 0 0; max-height: 150px; overflow: auto; font-family: inherit; }
+  #ver { font-size: 0.7059rem; color: var(--dim); text-align: center; margin-top: 18px; }
   .hap { position: fixed; opacity: 0; pointer-events: none; top: -50px; }
+  /* Text follows the iPhone text-size setting (17px at the default size). */
+  html { font-size: 17px; }
+  @supports (font: -apple-system-body) { html { font: -apple-system-body; } }
+  /* Respect "Reduce Motion". */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>
@@ -318,16 +325,16 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v11</div>
+    <div id="ver">Swipe v12</div>
   </section>
 </main>
 
-<nav id="tabs" hidden>
+<nav id="tabs" hidden aria-label="מסכים">
   <button data-tab="player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>עכשיו</button>
   <button data-tab="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>גילוי</button>
   <button data-tab="moments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>רגעים</button>
-  <button data-tab="lists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 4.5l6 15"/></svg>הספרייה שלך</button>
-  <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>סטטיסטיקות</button>
+  <button data-tab="lists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 4.5l6 15"/></svg>ספרייה</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>נתונים</button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
@@ -346,7 +353,7 @@
   </div>
 </div>
 
-<div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn" hidden>ביטול</button></div>
+<div class="toast" id="toast"><span id="toastMsg" role="status" aria-live="polite"></span><button id="undoBtn" hidden>ביטול</button></div>
 <label class="hap" aria-hidden="true"><input type="checkbox" switch id="hap"></label>
 
 <script>
@@ -390,7 +397,7 @@
     SCREENS.forEach(s => $(s).classList.toggle('on', s === screen));
     const inApp = APP_SCREENS.includes(screen);
     $('logout').hidden = !inApp; $('histBtn').hidden = !inApp; $('tabs').hidden = !inApp;
-    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === screen));
+    document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === screen; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     $('hdr').classList.toggle('big', screen !== 'player');
     $('hSub').textContent = '';
     $('hTitle').textContent = SCREEN_TITLES[screen] || '';
@@ -1350,7 +1357,7 @@
     $('dNo').disabled = $('dYes').disabled = $('dJump').disabled = $('dPause').disabled = !t;
     if (t) setPlaying(true);
     if (!t) {
-      stage.insertAdjacentHTML('beforeend', `<div class="empty">נגמרו השירים 🎉<br>שמרת ${D.kept} מתוך ${D.heard}.<br><span style="font-size:13px">השירים ב„${esc(LIKES_NAME)}"</span></div>`);
+      stage.insertAdjacentHTML('beforeend', `<div class="empty">נגמרו השירים 🎉<br>שמרת ${D.kept} מתוך ${D.heard}.<br><span style="font-size: 0.7647rem">השירים ב„${esc(LIKES_NAME)}"</span></div>`);
       $('dHint').textContent = '';
       return;
     }
