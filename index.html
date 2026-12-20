@@ -147,7 +147,39 @@
   .row .pbtn svg { width: 100%; height: 100%; }
   .row .ic { width: 40px; height: 40px; color: var(--muted); border: 0; padding: 9px; }
   .chips { display: flex; gap: 8px; margin: 0 0 14px; }
-  .chips span { background: var(--high); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; }
+  .chips span, .chips button { background: var(--high); color: var(--text); border: 0; border-radius: 999px; padding: 7px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer; }
+  .chips button.on { background: var(--green); color: #000; }
+
+  /* track rows with a link back to Spotify (moments + snapshot) */
+  .olink { flex: none; color: var(--text); text-decoration: none; font-size: 12px; font-weight: 700; border: 1px solid var(--dim);
+    border-radius: 999px; padding: 6px 10px; white-space: nowrap; }
+  .olink:active { transform: scale(.96); }
+  .row .when { display: block; color: var(--green); font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; line-height: 1.5; }
+  .note { color: var(--dim); font-size: 12px; margin: 14px 0 0; line-height: 1.5; }
+  .msg { background: var(--elev); border-radius: 8px; padding: 16px; color: var(--muted); line-height: 1.6; font-size: 14px; }
+  .msg b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+  .msg .btn { margin-top: 12px; }
+  .sectionH { font-size: 18px; font-weight: 800; margin: 4px 0 10px; }
+  .timeRow { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .timeRow input { margin: 0; flex: 1; direction: ltr; text-align: center; font-size: 20px; font-weight: 700; }
+  .timeRow .btn { width: auto; padding: 13px 26px; flex: none; }
+  .loadbar { height: 4px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; direction: ltr; }
+  .loadbar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .2s; }
+  .snapCard { display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg, #2d4a3a, var(--elev) 70%);
+    border-radius: 8px; padding: 14px; margin: 0 0 18px; cursor: pointer; border: 0; width: 100%; text-align: start; color: var(--text); }
+  .snapCard .sArt { width: 56px; height: 56px; border-radius: 4px; background: var(--green); color: #000; padding: 14px; flex: none; }
+  .snapCard b { display: block; font-size: 15px; }
+  .snapCard small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  #snapBody { overflow-y: auto; min-height: 0; flex: 1; }
+  #snapBody .list { max-height: none; }
+  #snapBody label { display: block; font-size: 13px; font-weight: 700; margin: 4px 0 6px; }
+  .done { text-align: center; padding: 18px 4px 6px; }
+  .done .tick { width: 64px; height: 64px; border-radius: 50%; background: var(--green); color: #000; padding: 16px; margin: 0 auto 14px; }
+  .done h4 { font-size: 22px; font-weight: 800; margin: 0 0 6px; }
+  .done p { color: var(--muted); margin: 0 0 18px; }
+  .done a.btn { display: block; text-decoration: none; margin-bottom: 10px; }
 
   /* stats */
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
@@ -258,20 +290,42 @@
 
   <!-- Playlists -->
   <section id="lists" class="screen">
+    <button class="snapCard" id="snapOpen">
+      <span class="sArt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span>
+      <span><b>הלהיטים שלך עכשיו</b><small>פלייליסט חדש מ־20 השירים שאתה הכי שומע בחודש האחרון</small></span>
+    </button>
     <div class="chips"><span>פלייליסטים</span></div>
     <div class="list" id="plRows">טוען…</div>
+  </section>
+
+  <!-- Moments: what played at a time / saved on this day -->
+  <section id="moments" class="screen">
+    <div class="chips" id="mChips">
+      <button data-m="when" class="on">מה התנגן?</button>
+      <button data-m="saved">שמרת ביום הזה</button>
+    </div>
+    <div id="mWhen">
+      <p class="sub">שמעת שיר מוקדם יותר היום ושכחת מה הוא? בחר בערך מתי הוא התנגן.</p>
+      <div class="timeRow"><input type="time" id="wTime"><button class="btn" id="wFind">מצא</button></div>
+      <div id="wOut"></div>
+      <p class="note">פודקאסטים לא מופיעים כאן, ו־Spotify משתפת רק את 50 השירים האחרונים שהתנגנו.</p>
+    </div>
+    <div id="mSaved" hidden>
+      <div id="sOut"></div>
+    </div>
   </section>
 
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v10</div>
+    <div id="ver">Swipe v11</div>
   </section>
 </main>
 
 <nav id="tabs" hidden>
   <button data-tab="player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>עכשיו</button>
   <button data-tab="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>גילוי</button>
+  <button data-tab="moments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>רגעים</button>
   <button data-tab="lists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 4.5l6 15"/></svg>הספרייה שלך</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>סטטיסטיקות</button>
 </nav>
@@ -284,6 +338,14 @@
   </div>
 </div>
 
+<div class="sheet" id="snapSheet" hidden>
+  <div class="sheetBox">
+    <h3>הלהיטים שלך עכשיו</h3>
+    <div id="snapBody"></div>
+    <button class="btn ghost" id="snapClose">סגירה</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn" hidden>ביטול</button></div>
 <label class="hap" aria-hidden="true"><input type="checkbox" switch id="hap"></label>
 
@@ -293,7 +355,8 @@
   const SCOPES = [
     'user-read-currently-playing', 'user-read-playback-state', 'user-modify-playback-state',
     'playlist-read-private', 'playlist-read-collaborative',
-    'playlist-modify-private', 'playlist-modify-public'
+    'playlist-modify-private', 'playlist-modify-public',
+    'user-top-read', 'user-read-recently-played', 'user-library-read'
   ].join(' ');
   const REDIRECT = location.origin + location.pathname;
   // Client ID of the app in the Spotify Developer Dashboard. It's a public value, not a secret.
@@ -301,9 +364,9 @@
   const ICON192 = 'data:image/png;base64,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';
   const ICON512 = 'data:image/png;base64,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';
   const LIKES_NAME = 'אהבתי מ-Swipe';
-  const SCREENS = ['login', 'player', 'discover', 'lists', 'stats'];
-  const APP_SCREENS = ['player', 'discover', 'lists', 'stats'];
-  const SCREEN_TITLES = { login: '', player: '', discover: 'גילוי', lists: 'הספרייה שלך', stats: 'הסטטיסטיקות שלך' };
+  const SCREENS = ['login', 'player', 'discover', 'moments', 'lists', 'stats'];
+  const APP_SCREENS = ['player', 'discover', 'moments', 'lists', 'stats'];
+  const SCREEN_TITLES = { login: '', player: '', discover: 'גילוי', moments: 'רגעים', lists: 'הספרייה שלך', stats: 'הסטטיסטיקות שלך' };
   const IC_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.52.85l12-7.4a1 1 0 0 0 0-1.7l-12-7.4A1 1 0 0 0 7 4.6z"/></svg>';
   const IC_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3.5" width="5" height="17" rx="1.2"/><rect x="14" y="3.5" width="5" height="17" rx="1.2"/></svg>';
   const IC_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>';
@@ -335,6 +398,7 @@
     if (screen === 'player') startPolling(); else stopPolling();
     if (screen !== 'discover') dPause();
     if (screen === 'lists') renderLists();
+    if (screen === 'moments') prepMoments();
     if (screen === 'stats') renderStats();
     if (screen === 'discover') prepDiscover();
   }
@@ -422,6 +486,12 @@
     store.set('access', data.access_token);
     store.set('expires', String(Date.now() + (data.expires_in - 60) * 1000));
     if (data.refresh_token) store.set('refresh', data.refresh_token);
+    if (data.scope) store.set('scope', data.scope);   // which permissions the user actually granted
+  }
+  // true if the current login already granted all these permissions
+  function hasScopes(...need) {
+    const got = (store.get('scope') || '').split(' ');
+    return need.every(s => got.includes(s));
   }
 
   async function handleRedirect() {
@@ -444,7 +514,8 @@
   }
 
   function logout() {
-    ['access', 'refresh', 'expires'].forEach(store.del);
+    ['access', 'refresh', 'expires', 'scope'].forEach(store.del);
+    saved = null;
     stopPolling(); dPause();
     show('login');
   }
@@ -463,6 +534,11 @@
     if (!r.ok) {
       const err = new Error(data?.error?.message || ('HTTP ' + r.status));
       err.status = r.status;
+      if (r.status === 429) {
+        // Two kinds of 429: a short rate limit (wait Retry-After) or a used-up quota (stop, don't retry).
+        err.quota = (data?.error?.reason || data?.reason) === 'QUOTA_EXCEEDED';
+        err.retryAfter = Number(r.headers.get('Retry-After')) || 5;
+      }
       throw err;
     }
     return data;
@@ -869,6 +945,207 @@
     }
   }
 
+  // ---------- shared helpers for the moments + snapshot features ----------
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // api() that waits out a short rate limit (429 + Retry-After) and tries again; a used-up quota is not retried
+  async function apiRetry(path, opts, onWait) {
+    for (let i = 0; ; i++) {
+      try { return await api(path, opts); }
+      catch (e) {
+        if (e.status !== 429 || e.quota || i >= 4) throw e;
+        onWait?.(e.retryAfter);
+        await sleep(Math.min(e.retryAfter, 60) * 1000);
+      }
+    }
+  }
+  // a track as these features show it: always with its link back to Spotify
+  function linkTrack(t) {
+    if (!t || t.type !== 'track' || !t.uri) return null;
+    const imgs = t.album?.images || [];
+    return {
+      uri: t.uri, name: t.name,
+      artists: (t.artists || []).map(a => a.name).join(', '),
+      image: (imgs[imgs.length - 1] || imgs[0])?.url || '',   // smallest size is enough for a list row
+      url: t.external_urls?.spotify || ''
+    };
+  }
+  function trackRow(t, extra = '') {
+    return `<div class="row"><img src="${esc(t.image)}" alt="">
+      <div class="nm">${esc(t.name)}<small>${esc(t.artists)}</small>${extra}</div>
+      ${t.url ? `<a class="olink" href="${esc(t.url)}" target="_blank" rel="noopener">פתח ב־Spotify</a>` : ''}</div>`;
+  }
+  // a box asking to log in again, used when a feature needs a permission this login doesn't have
+  function reloginBox(box, why) {
+    box.innerHTML = `<div class="msg"><b>צריך להתחבר מחדש</b>${why}<button class="btn" data-relogin>התחברות מחדש עם Spotify</button></div>`;
+    box.querySelector('[data-relogin]').onclick = startLogin;
+  }
+  function featureError(box, e) {
+    if (e?.quota) { box.innerHTML = '<div class="msg"><b>האפליקציה לא זמינה כרגע</b>Spotify הגבילה זמנית את השימוש באפליקציה. נסה שוב מאוחר יותר.</div>'; return; }
+    if (e?.status === 401 || e?.message === 'not logged in') { reloginBox(box, 'ההתחברות ל־Spotify פגה.'); return; }
+    if (e?.status === 403) { reloginBox(box, 'Spotify לא נתנה הרשאה לזה. התחבר מחדש ואשר את ההרשאות החדשות.'); return; }
+    if (e?.status === 429) { box.innerHTML = '<div class="msg"><b>Spotify עמוסה כרגע</b>נסה שוב בעוד דקה.</div>'; return; }
+    box.innerHTML = `<div class="msg"><b>משהו השתבש</b>${esc(e?.status ? e.status + ' ' : '')}${esc(e?.message || '')}</div>`;
+  }
+  const fmtTime = d => d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  const fmtDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  // ---------- library: "your hits right now" playlist (top 20 tracks of the last ~4 weeks) ----------
+  let snapTracks = [];
+  async function openSnapshot() {
+    $('snapSheet').hidden = false;
+    const box = $('snapBody');
+    if (!hasScopes('user-top-read', 'playlist-modify-private')) {
+      reloginBox(box, 'כדי לראות את השירים שאתה הכי שומע, Spotify צריכה לאשר הרשאה חדשה.');
+      return;
+    }
+    box.innerHTML = '<p class="sub">טוען את השירים שאתה הכי שומע…</p>';
+    try {
+      const r = await apiRetry('/me/top/tracks?time_range=short_term&limit=20');
+      snapTracks = (r?.items || []).map(linkTrack).filter(Boolean);
+    } catch (e) { featureError(box, e); return; }
+    if (!snapTracks.length) {
+      box.innerHTML = '<div class="msg"><b>עוד אין מספיק האזנות</b>Spotify עדיין לא יודעת מה אתה הכי שומע. תאזין עוד קצת ונסה שוב בעוד כמה ימים.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <label>שם הפלייליסט</label>
+      <input id="snapName" value="הלהיטים שלי עכשיו" maxlength="100">
+      <label>תיאור (לא חובה)</label>
+      <input id="snapDesc" value="השירים שאני הכי שומע כרגע." maxlength="300">
+      <button class="btn" id="snapCreate">יצירת פלייליסט</button>
+      <h4 class="sectionH" style="margin-top:20px">${snapTracks.length} השירים שייכנסו</h4>
+      <div class="list">${snapTracks.map(t => trackRow(t)).join('')}</div>`;
+    $('snapCreate').onclick = createSnapshot;
+  }
+
+  async function createSnapshot() {
+    const btn = $('snapCreate');
+    if (btn.disabled) return;
+    const name = $('snapName').value.trim() || 'הלהיטים שלי עכשיו';
+    const description = $('snapDesc').value.trim();
+    btn.disabled = true; btn.textContent = 'יוצר…';   // disabled so a double tap can't make two playlists
+    try {
+      const p = await apiRetry('/me/playlists', { method: 'POST', body: JSON.stringify({ name, description, public: false }) });
+      await apiRetry(`/playlists/${p.id}/items`, { method: 'POST', body: JSON.stringify({ uris: snapTracks.map(t => t.uri) }) });
+      plList = null;
+      if (currentScreen === 'lists') renderLists();
+      const url = p.external_urls?.spotify || `https://open.spotify.com/playlist/${p.id}`;
+      $('snapBody').innerHTML = `<div class="done">
+        <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+        <h4>הפלייליסט מוכן</h4><p>„${esc(name)}" נשמר בספרייה שלך כפלייליסט פרטי.</p>
+        <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">פתח ב־Spotify</a>
+        <button class="btn ghost" id="snapAgain">ליצור עוד אחד</button></div>`;
+      $('snapAgain').onclick = openSnapshot;
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'יצירת פלייליסט';
+      if (e.quota || e.status === 401 || e.status === 403) featureError($('snapBody'), e);
+      else toast('יצירת הפלייליסט נכשלה' + (e.status ? ` (${e.status})` : ''));
+    }
+  }
+
+  // ---------- moments tab ----------
+  function setMoment(m) {
+    document.querySelectorAll('#mChips button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    $('mWhen').hidden = m !== 'when';
+    $('mSaved').hidden = m !== 'saved';
+    if (m === 'saved') renderSaved();
+  }
+  function prepMoments() {
+    if (!$('wTime').value) {
+      const d = new Date(Date.now() - 3600e3);   // default: one hour ago
+      $('wTime').value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+    if (!$('mSaved').hidden) renderSaved();
+  }
+
+  // "What was that song?": fetch the last 50 plays on every search, keep nothing afterwards
+  async function findSong() {
+    const out = $('wOut');
+    if (!hasScopes('user-read-recently-played')) { reloginBox(out, 'כדי לראות מה התנגן, Spotify צריכה לאשר הרשאה חדשה.'); return; }
+    const [h, m] = ($('wTime').value || '').split(':').map(Number);
+    if (Number.isNaN(h)) { toast('בחר שעה'); return; }
+    const picked = new Date(); picked.setHours(h, m, 0, 0);
+    out.innerHTML = '<p class="sub">מחפש…</p>';
+    let plays;
+    try {
+      const r = await apiRetry('/me/player/recently-played?limit=50');
+      plays = (r?.items || []).map(x => ({ t: linkTrack(x.track), at: new Date(x.played_at) })).filter(x => x.t);
+    } catch (e) { featureError(out, e); return; }
+    if (!plays.length) {
+      out.innerHTML = '<div class="msg"><b>עוד אין השמעות אחרונות</b>נגן כמה שירים בספוטיפיי ונסה שוב.</div>';
+      return;
+    }
+    const oldest = plays.reduce((a, b) => (b.at < a.at ? b : a)).at;
+    if (picked < oldest) {
+      const sameDay = oldest.toDateString() === new Date().toDateString();
+      out.innerHTML = `<div class="msg"><b>זה רחוק יותר ממה ש־Spotify משתפת</b>ההשמעות האחרונות שלך מתחילות ב־${fmtTime(oldest)}${sameDay ? '' : ', ' + fmtDate(oldest)}. נסה שעה מאוחרת יותר.</div>`;
+      return;
+    }
+    const near = plays.slice().sort((a, b) => Math.abs(a.at - picked) - Math.abs(b.at - picked)).slice(0, 5)
+      .sort((a, b) => a.at - b.at);   // show in the order they were played
+    out.innerHTML = `<h4 class="sectionH">התנגן בסביבות ${fmtTime(picked)}</h4>
+      <div class="list">${near.map(x => trackRow(x.t, `<span class="when">${fmtTime(x.at)}</span>`)).join('')}</div>`;
+  }
+
+  // "Saved on this day": songs you saved on today's date in earlier years, or older saves you may have forgotten.
+  // The library is kept in memory only while the app is open; nothing is written to storage.
+  let saved = null, savedLoading = null;
+  async function loadSaved(onProgress) {
+    if (saved) return saved;
+    if (savedLoading) return savedLoading;
+    savedLoading = (async () => {
+      const out = [];
+      let path = '/me/tracks?limit=50', total = 0;
+      while (path) {
+        const r = await apiRetry(path, undefined, secs => onProgress?.(out.length, total, secs));
+        total = r?.total || total;
+        for (const x of r?.items || []) { const t = linkTrack(x.track); if (t && x.added_at) out.push({ t, at: new Date(x.added_at) }); }
+        onProgress?.(out.length, total);
+        path = r?.next ? rel(r.next) : null;
+      }
+      saved = out;
+      return out;
+    })();
+    try { return await savedLoading; } finally { savedLoading = null; }
+  }
+
+  async function renderSaved(shuffleOnly) {
+    const box = $('sOut');
+    if (!hasScopes('user-library-read')) { reloginBox(box, 'כדי לראות את השירים ששמרת, Spotify צריכה לאשר הרשאה חדשה.'); return; }
+    if (!saved) {
+      box.innerHTML = '<p class="sub" id="sProg">טוען את השירים ששמרת…</p><div class="loadbar"><i id="sBar"></i></div>';
+      try {
+        await loadSaved((n, total, waitSecs) => {
+          if (!$('sProg')) return;
+          $('sProg').textContent = waitSecs ? `Spotify ביקשה לחכות ${waitSecs} שניות… ממשיך מאיפה שעצרנו` : `טוען את השירים ששמרת… ${n}${total ? ' מתוך ' + total : ''}`;
+          if (total) $('sBar').style.width = (n * 100 / total) + '%';
+        });
+      } catch (e) { featureError(box, e); return; }
+    }
+    if (!saved.length) {
+      box.innerHTML = '<div class="msg"><b>הספרייה שלך ריקה</b>שמור שירים ב־Spotify (בלחיצה על ה־+ או הלב), ותחזור לכאן בעוד שנה.</div>';
+      return;
+    }
+    const now = new Date(), yearAgo = new Date(now); yearAgo.setFullYear(now.getFullYear() - 1);
+    const onThisDay = saved.filter(x => x.at.getMonth() === now.getMonth() && x.at.getDate() === now.getDate() && x.at.getFullYear() < now.getFullYear())
+      .sort((a, b) => b.at - a.at);
+    const older = saved.filter(x => x.at < yearAgo);
+    const row = x => trackRow(x.t, `<span class="when">נשמר ב־${fmtDate(x.at)}</span>`);
+    let html = '';
+    if (onThisDay.length && !shuffleOnly) {
+      html = `<h4 class="sectionH">שמרת ביום הזה בשנים קודמות</h4><div class="list">${onThisDay.map(row).join('')}</div>`;
+      if (older.length) html += '<button class="btn ghost" id="sShuffle" style="margin-top:16px">הראה שירים ישנים אחרים</button>';
+    } else if (older.length) {
+      html = `<h4 class="sectionH">שירים ששמרת ואולי שכחת</h4>
+        <div class="list">${shuffle(older.slice()).slice(0, 10).map(row).join('')}</div>
+        <button class="btn ghost" id="sShuffle" style="margin-top:16px">ערבוב</button>`;
+    } else {
+      html = '<div class="msg"><b>עוד אין כאן שירים ישנים</b>כל השירים ששמרת נשמרו בשנה האחרונה. תחזור לכאן בעוד כמה חודשים.</div>';
+    }
+    box.innerHTML = html;
+    if ($('sShuffle')) $('sShuffle').onclick = () => renderSaved(true);
+  }
+
   // ---------- stats tab ----------
   function renderStats() {
     const log = jget('log', []);
@@ -1188,6 +1465,11 @@
   $('dPause').onclick = dTogglePause;
   $('pauseBtn').onclick = togglePause;
   $('dStop').onclick = dStop;
+  $('snapOpen').onclick = openSnapshot;
+  $('snapClose').onclick = () => { $('snapSheet').hidden = true; };
+  $('snapSheet').onclick = e => { if (e.target === $('snapSheet')) $('snapSheet').hidden = true; };
+  document.querySelectorAll('#mChips button').forEach(b => b.onclick = () => setMoment(b.dataset.m));
+  $('wFind').onclick = findSong;
   $('heroIcon').src = ICON192;
   setPlaying(true);
 

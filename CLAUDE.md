@@ -10,7 +10,7 @@ A tiny phone web app: shows the song currently playing on Spotify as a card. Swi
 ## Structure
 - The whole app is one file: `index.html` (HTML + CSS + JS, no build step, no dependencies). Icons are inlined as base64; the web app manifest is built in JS as a blob. No service worker (old ones are unregistered on load).
 - Look: styled after the Spotify app (dark #121212, green #1ed760, album-colour gradient, big cover art, progress bar with times, white round play button, SVG icons, icon tab bar). No Spotify logo. Version label is at the bottom of the stats tab.
-- Tabs: now playing (prev / play-pause / next; swipe left = remove, right = like into the playlist "אהבתי מ-Swipe"), discovery mode (plays N seconds from ~40% of each track; sources: own playlist or Spotify search; optional Last.fm key for similar tracks), playlists picker, stats. Undo history (last 20) and stats log live in localStorage.
+- Tabs: now playing (prev / play-pause / next; swipe left = remove, right = like into the playlist "אהבתי מ-Swipe"), discovery mode (plays N seconds from ~40% of each track; sources: own playlist or Spotify search; optional Last.fm key for similar tracks), "רגעים" (moments: "מה התנגן?" picks a time today and shows the 5 nearest of the last 50 plays; "שמרת ביום הזה" loads the whole saved-tracks library into memory and shows saves from today's date in earlier years, else 10 random saves older than a year), library (playlists picker + "הלהיטים שלך עכשיו" card that makes a private playlist from top 20 short_term tracks), stats. Undo history (last 20) and stats log live in localStorage.
 - Hosted on GitHub Pages: https://orilivne123.github.io/Spotify_Swipe/ (branch `main`, root).
 - Repo was renamed from `swipe` to `Spotify_Swipe`, so the old /swipe/ URL is 404. Deploy = commit `index.html` to `main`; Pages updates in ~1–2 minutes.
 
@@ -18,7 +18,10 @@ A tiny phone web app: shows the song currently playing on Spotify as a card. Swi
 - Auth: Authorization Code with PKCE, client-side only (no server, no client secret). Client ID is the `CLIENT_ID` constant in `index.html`, so users only press "התחברות עם Spotify". Users must still be added under User Management in the dashboard.
 - Redirect URI registered in the Spotify Developer Dashboard must exactly equal the page URL: `https://orilivne123.github.io/Spotify_Swipe/`
 - App is in Spotify Development Mode: owner must have Premium; max 5 users (added under User Management).
+- Scopes include `user-top-read`, `user-read-recently-played`, `user-library-read` (added in v11). Granted scopes are saved from the token response (`scope` in localStorage); features check `hasScopes()` and show a "התחברות מחדש" button if a permission is missing. 429 handling: `api()` marks `err.quota` (reason QUOTA_EXCEEDED → stop) and `err.retryAfter`; `apiRetry()` waits and retries rate limits.
+- Spotify rules for the moments/snapshot features: unmodified artwork, every track links to Spotify (`external_urls.spotify`), no listening data stored (moments re-fetch each time; the saved library lives only in memory), no counts/charts/patterns in these features.
 - Endpoints used (post–Feb 2026 Web API):
+  - `GET /me/top/tracks?time_range=short_term&limit=20`, `GET /me/player/recently-played?limit=50`, `GET /me/tracks?limit=50` (paged), `POST /me/player/previous`
   - `GET /me`
   - `GET /me/player/currently-playing` (polled every 3s while the page is visible)
   - `GET /playlists/{id}?fields=name,collaborative,owner(id)`
