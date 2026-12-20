@@ -8,14 +8,14 @@ A tiny phone web app: shows the song currently playing on Spotify as a card. Swi
 - UI text is Hebrew, RTL, masculine form.
 
 ## Structure
-- App code is in one file: `index.html` (HTML + CSS + JS, no build step, no dependencies). PWA support files: `manifest.json`, `sw.js` (network-first), `icon-*.png`.
+- The whole app is one file: `index.html` (HTML + CSS + JS, no build step, no dependencies). Icons are inlined as base64; the web app manifest is built in JS as a blob. No service worker (old ones are unregistered on load).
 - Tabs: now playing (swipe left = remove, right = like into the playlist "אהבתי מ-Swipe"), discovery mode (plays N seconds from ~40% of each track; sources: own playlist or Spotify search; optional Last.fm key for similar tracks), playlists picker, stats. Undo history (last 20) and stats log live in localStorage.
-- Hosted on GitHub Pages: https://orilivne123.github.io/swipe/ (branch `main`, root).
-- Deploy = commit `index.html` to `main`; Pages updates in ~1–2 minutes.
+- Hosted on GitHub Pages: https://orilivne123.github.io/Spotify_Swipe/ (branch `main`, root).
+- Repo was renamed from `swipe` to `Spotify_Swipe`, so the old /swipe/ URL is 404. Deploy = commit `index.html` to `main`; Pages updates in ~1–2 minutes.
 
 ## Spotify
-- Auth: Authorization Code with PKCE, client-side only (no server, no client secret). Client ID is entered once in the app and saved in localStorage.
-- Redirect URI registered in the Spotify Developer Dashboard must exactly equal the page URL: `https://orilivne123.github.io/swipe/`
+- Auth: Authorization Code with PKCE, client-side only (no server, no client secret). Client ID is the `CLIENT_ID` constant in `index.html`, so users only press "התחברות עם Spotify". Users must still be added under User Management in the dashboard.
+- Redirect URI registered in the Spotify Developer Dashboard must exactly equal the page URL: `https://orilivne123.github.io/Spotify_Swipe/`
 - App is in Spotify Development Mode: owner must have Premium; max 5 users (added under User Management).
 - Endpoints used (post–Feb 2026 Web API):
   - `GET /me`
