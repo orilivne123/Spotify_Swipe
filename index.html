@@ -220,6 +220,30 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
+  /* Discovery search, styled after Spotify's search screen. */
+  .sbar { display: flex; align-items: center; gap: 8px; background: var(--high); border-radius: 10px; padding: 0 6px 0 12px; margin: 0 0 12px; }
+  .sbar > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+  .sbar input { flex: 1; min-width: 0; margin: 0; padding: 13px 0; border: 0; background: none; font-size: 1rem; }
+  .sbar input:focus { outline: none; }
+  .sbar:focus-within { box-shadow: 0 0 0 2px var(--text); }
+  .sbar input::-webkit-search-cancel-button { display: none; }
+  .sclear { flex: none; width: 44px; height: 44px; padding: 12px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .sclear svg { width: 100%; height: 100%; }
+  .sres h3 { font-size: 1.0588rem; font-weight: 800; margin: 10px 0 6px; }
+  .sres .srow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; background: none; border: 0;
+    color: var(--text); text-align: start; font: inherit; cursor: pointer; }
+  .sres .srow img, .sres .srow .ph { width: 48px; height: 48px; flex: none; border-radius: 4px; object-fit: cover; background: var(--high); }
+  .sres .srow.artist img, .sres .srow.artist .ph { border-radius: 50%; }
+  .sres .t { flex: 1; min-width: 0; }
+  .sres .t b { display: block; font-size: 0.9412rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sres .t small { display: block; color: var(--muted); font-size: 0.7647rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sres .rline { display: flex; align-items: center; }
+  .sres .rline .srow { flex: 1; min-width: 0; }
+  .sres .rm { flex: none; width: 44px; height: 44px; padding: 13px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .sres .rm svg { width: 100%; height: 100%; }
+  .sres .smsg { color: var(--muted); padding: 18px 0; text-align: center; font-size: 0.8824rem; }
+  #discover.searching #dMore, #discover.searching #dChips { display: none; }
+
   /* No explanatory captions under the player and in discovery. */
   #hint, #dHint, #dLog { display: none !important; }
 </style>
@@ -274,11 +298,18 @@
         <label class="check"><input type="checkbox" id="dRemove">להסיר מהפלייליסט המקורי בהחלקה שמאלה</label>
       </div>
       <div id="dQWrap">
-        <input id="dQuery" type="search" enterkeyhint="search" placeholder="זמר, להקה או סגנון" aria-label="זמר, להקה או סגנון" autocomplete="off">
+        <div class="sbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>
+          <input id="dQuery" type="search" enterkeyhint="search" placeholder="מה בא לך לשמוע?" aria-label="חיפוש זמר, שיר או סגנון" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button class="sclear" id="dQClear" hidden aria-label="ניקוי החיפוש"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#121212" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="sres" id="dRes" aria-live="polite"></div>
       </div>
-      <label>כמה שניות לשמוע מכל שיר?</label>
-      <input id="dSecs" type="number" min="5" max="60" value="20" inputmode="numeric">
-      <button class="btn" id="dStartBtn">התחלה</button>
+      <div id="dMore">
+        <label>כמה שניות לשמוע מכל שיר?</label>
+        <input id="dSecs" type="number" min="5" max="60" value="20" inputmode="numeric">
+        <button class="btn" id="dStartBtn">התחלה</button>
+      </div>
     </div>
     <div id="dRun" hidden>
       <div class="stage" id="dStage"></div>
@@ -324,7 +355,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v15</div>
+    <div id="ver">Swipe v16</div>
   </section>
 </main>
 
@@ -1206,7 +1237,9 @@
   }
   function setDView(run) { $('dSetup').hidden = run; $('dRun').hidden = !run; }
 
-  async function dStart() {
+  // pick (optional): { sq: search query for Spotify, first: a track to play first } from the live search results.
+  async function dStart(pick) {
+    if (!pick || !pick.sq) pick = null;
     D.secs = Math.max(5, Math.min(60, Number($('dSecs').value) || 20));
     D.type = $('dType').value;
     D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.waiting = false;
@@ -1221,9 +1254,10 @@
         D.queue = shuffle(await playlistTracks(id));
       } else {
         D.q = $('dQuery').value.trim();
-        if (!D.q) { toast('כתוב ז׳אנר, אמן או מילות חיפוש'); return; }
+        if (!pick && !D.q) { $('dQuery').focus(); return; }
         D.src = null; D.removeSrc = false;
-        D.sq = await searchQuery(D.q); D.total = null; D.tried = new Set();
+        D.sq = pick ? pick.sq : await searchQuery(D.q); D.total = null; D.tried = new Set();
+        if (pick?.first) { D.queue.push(pick.first); }
         for (let i = 0; i < 3 && D.queue.length < 5; i++) await dFill();
       }
       if (!D.queue.length) { toast('לא נמצאו שירים'); return; }
@@ -1452,6 +1486,74 @@
     toast(msg);
   }
 
+  // ---------- discovery search (results while typing, recent searches) ----------
+  const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  let sTimer = null, sSeq = 0, sItems = [];
+  const smallImg = imgs => (imgs || []).slice().sort((a, b) => (a.width || 0) - (b.width || 0)).find(i => (i.width || 0) >= 64)?.url || imgs?.[0]?.url || '';
+
+  function sRow(it, i) {
+    const img = it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<span class="ph"></span>';
+    return `<button class="srow ${it.kind}" data-i="${i}">${img}<span class="t"><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></span></button>`;
+  }
+  function setSearching(on) { $('discover').classList.toggle('searching', on); }
+
+  function renderRecent() {
+    const rec = jget('dRecent', []);
+    sItems = rec;
+    setSearching(false);
+    $('dRes').innerHTML = rec.length
+      ? '<h3>חיפושים אחרונים</h3>' + rec.map((it, i) =>
+          `<div class="rline">${sRow(it, i)}<button class="rm" data-rm="${i}" aria-label="הסרה מהחיפושים האחרונים">${X_ICON}</button></div>`).join('')
+      : '';
+  }
+
+  function onQueryInput() {
+    const q = $('dQuery').value.trim();
+    $('dQClear').hidden = !$('dQuery').value;
+    clearTimeout(sTimer); sSeq++;
+    if (!q) { renderRecent(); return; }
+    setSearching(true);
+    sTimer = setTimeout(() => liveSearch(q), 300);
+  }
+
+  async function liveSearch(q) {
+    const my = ++sSeq;
+    try {
+      const r = await api(`/search?q=${enc(q)}&type=artist,track&limit=5&market=from_token`);
+      if (my !== sSeq) return;
+      const artists = (r?.artists?.items || []).slice(0, 3).map(a => ({
+        kind: 'artist', name: a.name, sub: 'אמן', img: smallImg(a.images), sq: `artist:"${a.name}"` }));
+      const tracks = (r?.tracks?.items || []).filter(x => x && x.is_playable !== false).map(x => {
+        const t = normTrack(x);
+        return t && { kind: 'track', name: t.name, sub: 'שיר · ' + t.artists, img: smallImg(x.album?.images),
+                      sq: `artist:"${(x.artists?.[0]?.name || '')}"`, first: t };
+      }).filter(Boolean);
+      sItems = [...artists, ...tracks];
+      $('dRes').innerHTML = sItems.length ? sItems.map(sRow).join('') : `<div class="smsg">לא נמצא כלום עבור „${esc(q)}"</div>`;
+    } catch (e) {
+      if (my !== sSeq) return;
+      $('dRes').innerHTML = `<div class="smsg">${e.quota ? 'Spotify הגבילה את החיפוש לזמן מה. נסה שוב מאוחר יותר.' : 'החיפוש לא הצליח. בדוק את החיבור ונסה שוב.'}</div>`;
+    }
+  }
+
+  function pickResult(it) {
+    const rec = jget('dRecent', []).filter(x => !(x.kind === it.kind && x.name === it.name && x.sub === it.sub));
+    rec.unshift({ kind: it.kind, name: it.name, sub: it.sub, img: it.img, sq: it.sq, first: it.first });
+    jset('dRecent', rec.slice(0, 8));
+    $('dQuery').blur();
+    dStart({ sq: it.sq, first: it.first || null });
+  }
+
+  $('dRes').onclick = e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const rec = jget('dRecent', []); rec.splice(Number(rm.dataset.rm), 1); jset('dRecent', rec); renderRecent(); return; }
+    const row = e.target.closest('.srow');
+    if (row && sItems[row.dataset.i]) pickResult(sItems[row.dataset.i]);
+  };
+  $('dQuery').oninput = onQueryInput;
+  $('dQClear').onclick = () => { $('dQuery').value = ''; onQueryInput(); $('dQuery').focus(); };
+  renderRecent();
+
   // ---------- wiring ----------
   $('loginBtn').onclick = startLogin;
   $('logout').onclick = logout;
@@ -1475,7 +1577,7 @@
   $('dType').value = store.get('dType') === 'playlist' ? 'playlist' : 'search';
   syncDType();
   $('dQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dQuery').blur(); dStart(); } };
-  $('dStartBtn').onclick = dStart;
+  $('dStartBtn').onclick = () => dStart();
   $('dNo').onclick = () => dBtn(false);
   $('dYes').onclick = () => dBtn(true);
   $('dJump').onclick = dJump;
