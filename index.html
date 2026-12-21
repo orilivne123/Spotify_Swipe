@@ -264,17 +264,17 @@
   <!-- Discover -->
   <section id="discover" class="screen">
     <div class="panel" id="dSetup">
-      <label>מאיפה לגלות?</label>
-      <select id="dType">
-        <option value="playlist">פלייליסט שלי (מיון / ניקוי)</option>
-        <option value="search">חיפוש חופשי (ז׳אנר, אמן, שנה)</option>
-      </select>
-      <div id="dPlWrap">
+      <input type="hidden" id="dType" value="search">
+      <div class="chips" id="dChips">
+        <button data-t="search">חיפוש</button>
+        <button data-t="playlist">מהפלייליסטים שלי</button>
+      </div>
+      <div id="dPlWrap" hidden>
         <select id="dList"></select>
         <label class="check"><input type="checkbox" id="dRemove">להסיר מהפלייליסט המקורי בהחלקה שמאלה</label>
       </div>
-      <div id="dQWrap" hidden>
-        <input id="dQuery" placeholder="למשל: indie pop, Queen, 90s rock" autocomplete="off">
+      <div id="dQWrap">
+        <input id="dQuery" type="search" enterkeyhint="search" placeholder="זמר, להקה או סגנון" aria-label="זמר, להקה או סגנון" autocomplete="off">
       </div>
       <label>כמה שניות לשמוע מכל שיר?</label>
       <input id="dSecs" type="number" min="5" max="60" value="20" inputmode="numeric">
@@ -324,7 +324,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v14</div>
+    <div id="ver">Swipe v15</div>
   </section>
 </main>
 
@@ -1182,6 +1182,11 @@
   function syncDType() {
     const pl = $('dType').value === 'playlist';
     $('dPlWrap').hidden = !pl; $('dQWrap').hidden = pl;
+    document.querySelectorAll('#dChips button').forEach(b => {
+      const on = b.dataset.t === $('dType').value;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+    store.set('dType', $('dType').value);
   }
   async function prepDiscover() {
     if (D.active) { setDView(true); return; }
@@ -1218,6 +1223,7 @@
         D.q = $('dQuery').value.trim();
         if (!D.q) { toast('כתוב ז׳אנר, אמן או מילות חיפוש'); return; }
         D.src = null; D.removeSrc = false;
+        D.sq = await searchQuery(D.q); D.total = null; D.tried = new Set();
         for (let i = 0; i < 3 && D.queue.length < 5; i++) await dFill();
       }
       if (!D.queue.length) { toast('לא נמצאו שירים'); return; }
@@ -1228,10 +1234,29 @@
     finally { $('dStartBtn').disabled = false; }
   }
 
+  // If the words name an artist, search that artist's songs; otherwise search the words as typed.
+  async function searchQuery(q) {
+    try {
+      const r = await api(`/search?q=${enc(q)}&type=artist&limit=5&market=from_token`);
+      const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      const a = (r?.artists?.items || []).find(x => norm(x.name) === norm(q));
+      if (a) return `artist:"${a.name}"`;
+    } catch {}
+    return q;
+  }
+
   async function dFill() {
-    const off = Math.floor(Math.random() * 20) * 10;
-    const r = await api(`/search?q=${enc(D.q)}&type=track&limit=10&offset=${off}`);
+    // Pick a page of 10 results we haven't used yet, within the results Spotify has.
+    const pages = Math.max(1, Math.min(20, Math.ceil((D.total ?? 10) / 10)));
+    let page = 0;
+    for (let i = 0; i < 8; i++) { page = Math.floor(Math.random() * pages); if (!D.tried.has(page)) break; }
+    if (D.tried.size >= pages) return;
+    D.tried.add(page);
+    // market=from_token returns only songs that can play in the user's country.
+    const r = await api(`/search?q=${enc(D.sq)}&type=track&limit=10&offset=${page * 10}&market=from_token`);
+    if (r?.tracks && typeof r.tracks.total === 'number') D.total = Math.min(r.tracks.total, 200);
     for (const x of r?.tracks?.items || []) {
+      if (x && x.is_playable === false) continue;
       const t = normTrack(x);
       if (t && !D.seen.has(t.uri) && !D.queue.some(q => q.uri === t.uri)) D.queue.push(t);
     }
@@ -1446,7 +1471,10 @@
     likeCurrent();
   };
 
-  $('dType').onchange = syncDType;
+  document.querySelectorAll('#dChips button').forEach(b => b.onclick = () => { $('dType').value = b.dataset.t; syncDType(); });
+  $('dType').value = store.get('dType') === 'playlist' ? 'playlist' : 'search';
+  syncDType();
+  $('dQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dQuery').blur(); dStart(); } };
   $('dStartBtn').onclick = dStart;
   $('dNo').onclick = () => dBtn(false);
   $('dYes').onclick = () => dBtn(true);
