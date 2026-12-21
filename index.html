@@ -264,7 +264,6 @@
   <!-- Discover -->
   <section id="discover" class="screen">
     <div class="panel" id="dSetup">
-      <p class="sub">כל שיר מתנגן כמה שניות מאמצע השיר. ימינה = נשמר ב„אהבתי מ־Swipe", שמאלה = הבא.</p>
       <label>מאיפה לגלות?</label>
       <select id="dType">
         <option value="playlist">פלייליסט שלי (מיון / ניקוי)</option>
@@ -279,8 +278,6 @@
       </div>
       <label>כמה שניות לשמוע מכל שיר?</label>
       <input id="dSecs" type="number" min="5" max="60" value="20" inputmode="numeric">
-      <label>מפתח Last.fm (לא חובה – מוסיף שירים דומים למה שאהבת)</label>
-      <input class="ltr" id="dLfm" placeholder="Last.fm API key" autocomplete="off" spellcheck="false">
       <button class="btn" id="dStartBtn">התחלה</button>
     </div>
     <div id="dRun" hidden>
@@ -327,7 +324,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v13</div>
+    <div id="ver">Swipe v14</div>
   </section>
 </main>
 
@@ -1189,7 +1186,6 @@
   async function prepDiscover() {
     if (D.active) { setDView(true); return; }
     setDView(false);
-    $('dLfm').value = store.get('lfmKey') || '';
     try {
       const all = await loadPlaylists();
       const own = all.filter(p => p.own);
@@ -1209,8 +1205,7 @@
     D.secs = Math.max(5, Math.min(60, Number($('dSecs').value) || 20));
     D.type = $('dType').value;
     D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.waiting = false;
-    const lfm = $('dLfm').value.trim();
-    if (lfm) store.set('lfmKey', lfm); else store.del('lfmKey');
+    store.del('lfmKey');   // forget any Last.fm key saved by older versions
     $('dStartBtn').disabled = true;
     try {
       if (D.type === 'playlist') {
@@ -1383,7 +1378,6 @@
     if (like) {
       D.kept++; logEvent('dlike', t.artists);
       addToLikes(t).then(ok => { if (ok) toast(`נשמר ב„${LIKES_NAME}" 💚`); });
-      lastfmSimilar(t);
     } else {
       logEvent('dskip', t.artists);
       if (D.removeSrc) {
@@ -1431,21 +1425,6 @@
     D.active = false; D.cur = null;
     setDView(false);
     toast(msg);
-  }
-
-  async function lastfmSimilar(t) {
-    const key = store.get('lfmKey');
-    if (!key) return;
-    try {
-      const first = t.artists.split(', ')[0];
-      const r = await (await fetch(`https://ws.audioscrobbler.com/2.0/?method=track.getsimilar&artist=${enc(first)}&track=${enc(t.name)}&limit=8&format=json&api_key=${enc(key)}`)).json();
-      const sims = r?.similartracks?.track || [];
-      const found = await Promise.all(sims.map(s =>
-        api(`/search?q=${enc(`track:${s.name} artist:${s.artist?.name}`)}&type=track&limit=1`)
-          .then(x => normTrack(x?.tracks?.items?.[0])).catch(() => null)));
-      const add = found.filter(x => x && !D.seen.has(x.uri) && !D.queue.some(q => q.uri === x.uri));
-      if (add.length) { D.queue.unshift(...add); if (D.active) toast(`הוספתי ${add.length} שירים דומים לתור 🎯`); }
-    } catch {}
   }
 
   // ---------- wiring ----------
