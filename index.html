@@ -355,7 +355,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v16</div>
+    <div id="ver">Swipe v17</div>
   </section>
 </main>
 
@@ -1271,7 +1271,7 @@
   // If the words name an artist, search that artist's songs; otherwise search the words as typed.
   async function searchQuery(q) {
     try {
-      const r = await api(`/search?q=${enc(q)}&type=artist&limit=5&market=from_token`);
+      const r = await api(`/search?q=${enc(q)}&type=artist&limit=5`);
       const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
       const a = (r?.artists?.items || []).find(x => norm(x.name) === norm(q));
       if (a) return `artist:"${a.name}"`;
@@ -1286,8 +1286,8 @@
     for (let i = 0; i < 8; i++) { page = Math.floor(Math.random() * pages); if (!D.tried.has(page)) break; }
     if (D.tried.size >= pages) return;
     D.tried.add(page);
-    // market=from_token returns only songs that can play in the user's country.
-    const r = await api(`/search?q=${enc(D.sq)}&type=track&limit=10&offset=${page * 10}&market=from_token`);
+    // No market parameter: with a user token Spotify already uses the account country (market=from_token now returns 403).
+    const r = await api(`/search?q=${enc(D.sq)}&type=track&limit=10&offset=${page * 10}`);
     if (r?.tracks && typeof r.tracks.total === 'number') D.total = Math.min(r.tracks.total, 200);
     for (const x of r?.tracks?.items || []) {
       if (x && x.is_playable === false) continue;
@@ -1519,7 +1519,7 @@
   async function liveSearch(q) {
     const my = ++sSeq;
     try {
-      const r = await api(`/search?q=${enc(q)}&type=artist,track&limit=5&market=from_token`);
+      const r = await api(`/search?q=${enc(q)}&type=artist,track&limit=5`);
       if (my !== sSeq) return;
       const artists = (r?.artists?.items || []).slice(0, 3).map(a => ({
         kind: 'artist', name: a.name, sub: 'אמן', img: smallImg(a.images), sq: `artist:"${a.name}"` }));
