@@ -200,6 +200,10 @@
   /* sheet */
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
   .sheet[hidden] { display: none; }
+  #chkSheet .btn { padding: 11px; } #chkSheet .list { max-height: 50vh; } .chk { padding: 0 0 10px; } .chk iframe { display: block; width: 100%; border: 0; border-radius: 12px; margin: 8px 0 0; }
+  .chk span { display: flex; gap: 8px; margin-top: 8px; } .chk span button { flex: 1; min-height: 44px; border-radius: 999px; border: 1px solid var(--dim); background: none; color: var(--text); font: inherit; }
+  .chk span button.on { background: var(--text); color: #000; }
+  #chkOut { margin: 0; padding: 10px; border-radius: 8px; background: #121212; font-size: .65rem; line-height: 1.35; max-height: 26vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
   .sheetBox { width: 100%; max-width: 440px; background: #282828; border-radius: 12px 12px 0 0;
     padding: 10px 16px max(16px, env(safe-area-inset-bottom)); max-height: 78vh; display: flex; flex-direction: column; gap: 10px; }
   .sheetBox::before { content: ''; width: 36px; height: 4px; border-radius: 4px; background: #555; align-self: center; margin-bottom: 4px; }
@@ -357,7 +361,8 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v21</div>
+    <button class="btn ghost" id="chkOpen">בדיקת צליל</button>
+    <div id="ver">Swipe v22</div>
   </section>
 </main>
 
@@ -377,6 +382,18 @@
   </div>
 </div>
 
+<div class="sheet" id="chkSheet" hidden>
+  <div class="sheetBox">
+    <h3>בדיקת צליל</h3>
+    <div class="list">
+      <div class="chk"><button class="btn" id="chkBeep">1. צליל בדיקה</button><span data-chk="beep"><button>שמעתי</button><button>לא שמעתי</button></span></div>
+      <div class="chk"><button class="btn" id="chkWeb">2. שיר דרך Swipe</button><span data-chk="web"><button>שמעתי</button><button>לא שמעתי</button></span></div>
+      <div class="chk"><b>3. לחץ על נגן כאן:</b><iframe id="chkEmbed" title="נגן Spotify" height="80" allow="autoplay; encrypted-media; clipboard-write; fullscreen"></iframe><span data-chk="embed"><button>שמעתי</button><button>לא שמעתי</button></span></div>
+    </div>
+    <pre id="chkOut" dir="ltr"></pre>
+    <button class="btn ghost" id="chkClose">סגירה</button>
+  </div>
+</div>
 <div class="sheet" id="snapSheet" hidden>
   <div class="sheetBox">
     <h3>הלהיטים שלך עכשיו</h3>
@@ -811,6 +828,12 @@
     p.addListener('account_error', e => webErr('premium', e?.message));
     p.addListener('playback_error', e => { web.why = 'playback: ' + (e?.message || ''); });
     p.addListener('autoplay_failed', () => { web.blocked = true; web.why = 'autoplay'; });
+    p.addListener('progress', () => { web.prog = (web.prog || 0) + 1; });   // sent only while audio really runs
+    p.addListener("ready", () => wl("ready"));
+    p.addListener("not_ready", () => wl("not_ready"));
+    p.addListener("autoplay_failed", () => wl("autoplay_failed"));
+    for (const k of ["initialization_error", "authentication_error", "account_error", "playback_error"]) p.addListener(k, e => wl(k + ": " + e?.message));
+    p.addListener("player_state_changed", s => wl("state " + (s ? (s.paused ? "paused" : "playing") + "@" + s.position + (s.loading ? " loading" : "") : "none")));
     web.player = p;
     p.connect();
   }
@@ -822,16 +845,13 @@
       makeWebPlayer();
       if (!web.player) return;
       if (web.failed && !web.id) { web.failed = ''; web.player.connect(); }
-      // Twice on purpose: the SDK's first call only prepares the audio element, the next one turns the audio output on.
-      Promise.resolve(web.player.activateElement()).catch(() => {});
       Promise.resolve(web.player.activateElement()).catch(() => {});
     } catch (e) { web.why = 'tap: ' + e.message; }
   }
   document.addEventListener('click', unlockSound, true);
+  document.addEventListener("touchend", unlockSound, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter') unlockSound(); }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && web.player && !web.id) web.player.connect(); });
-  // Ask iPhone to treat Swipe as a music app, so the silent switch doesn't mute it (iOS 17+; ignored elsewhere).
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 
   // Device id of Swipe's own player, waiting a little if it is still connecting. null if unavailable.
   async function webDevice() {
@@ -885,7 +905,7 @@
     soundHelped = true;
     toast('מתנגן ב־Swipe. לא שומעים?', () => {
       try { web.player.setVolume(1); web.player.activateElement(); web.player.resume(); } catch {}
-      toast('אם עדיין שקט: בטל מצב שקט בצד האייפון והגבר את הווליום', null, null, 12000);
+      toast('עדיין שקט? נבדוק למה', openCheck, 'בדיקת צליל', 12000);
     }, 'הפעל צליל', 12000);
   }
   // iPhone blocked the sound: one tap on this button starts it, because resume() then runs inside the tap.
@@ -895,6 +915,58 @@
       try { web.player.activateElement(); web.player.resume(); } catch {}
       if (await webSounds()) { setPlaying(true); onPlaying?.(); } else webFail();
     }, 'נגן', 20000);
+  }
+
+  // ---------- sound check (stats tab): three tests that show where the sound stops on this phone ----------
+  const wlog = [];
+  function wl(m) { wlog.push(`${new Date().toTimeString().slice(3, 8)} ${m}`); if (wlog.length > 40) wlog.shift(); if (!$('chkSheet').hidden) chkReport(); }
+  const chk = { beep: '?', web: '?', embed: '?', extra: '' };
+  // A plain 1-second beep as a normal audio file: the same kind of sound output Spotify's player uses.
+  function beepUrl() {
+    const sr = 8000, n = sr, b = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true);
+    b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true);
+    b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, 'data'); b.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.sin(i / sr * 2 * Math.PI * 660) * 15000, true);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  let chkTrack = null;
+  async function openCheck() {
+    $('chkSheet').hidden = false;
+    chkReport();
+    try {
+      const r = await api('/search?type=track&limit=5&q=' + enc('queen'));
+      chkTrack = (r?.tracks?.items || []).find(t => t && t.is_playable !== false) || null;
+    } catch (e) { wl('search ' + (e.status || '') + ' ' + e.message); }
+    if (chkTrack) $('chkEmbed').src = 'https://open.spotify.com/embed/track/' + enc(chkTrack.id || chkTrack.uri.split(':').pop());
+  }
+  function chkBeep() {
+    const a = new Audio(beepUrl());
+    a.play().then(() => wl('beep ok'), e => wl('beep ' + e.name));
+  }
+  async function chkWeb() {
+    if (!chkTrack) { wl('no track'); return; }
+    chk.extra = 'בודק…'; chkReport();
+    try {
+      const ok = await playOnWeb(d => `/me/player/play?device_id=${enc(d)}`, () => ({ uris: [chkTrack.uri] }));
+      if (!ok) { chk.extra = 'no player: ' + (web.why || '?'); chkReport(); return; }
+      const moving = await webSounds();
+      const s = await Promise.resolve(web.player.getCurrentState()).catch(() => null);
+      const srv = await api('/me/player').catch(() => null);
+      chk.extra = `moving=${moving} state=${s ? (s.paused ? 'paused' : 'playing') + '@' + s.position : 'none'} server=${srv?.device ? (srv.device.id === web.id ? 'Swipe' : 'OTHER') + (srv.is_playing ? '+' : '-') + ' vol=' + srv.device.volume_percent : 'none'}`;
+    } catch (e) { chk.extra = `error ${e.status || ''} ${e.message}`; }
+    chkReport();
+  }
+  function chkReport() {
+    const ios = (navigator.userAgent.match(/OS [\d_]+/) || [''])[0];
+    const br = /CriOS/.test(navigator.userAgent) ? 'Chrome' : /Safari/.test(navigator.userAgent) ? 'Safari' : 'app';
+    $('chkOut').textContent = [
+      `${$('ver').textContent} · ${ios} · ${br}${navigator.standalone ? ' · home' : ''}`,
+      `1=${chk.beep} 2=${chk.web} 3=${chk.embed}`,
+      `perm=${hasScopes(...WEB_SCOPES)} sdk=${web.sdk} id=${!!web.id} fairplay=${typeof WebKitMediaKeys !== 'undefined'} prog=${web.prog || 0} why=${web.why || '-'}`,
+      chk.extra, ...wlog.slice(-6)
+    ].filter(Boolean).join('\n');
   }
 
   // ---------- now playing ----------
@@ -1740,6 +1812,16 @@
   $('pauseBtn').onclick = togglePause;
   $('dStop').onclick = dStop;
   $('snapOpen').onclick = openSnapshot;
+  $('chkOpen').onclick = openCheck;
+  $('chkBeep').onclick = chkBeep;
+  $('chkWeb').onclick = chkWeb;
+  $('chkClose').onclick = () => { $('chkSheet').hidden = true; $('chkEmbed').removeAttribute('src'); api('/me/player/pause', { method: 'PUT' }).catch(() => {}); };
+  document.querySelectorAll('[data-chk] button').forEach(b => b.onclick = () => {
+    const box = b.parentElement, yes = b === box.firstElementChild;
+    chk[box.dataset.chk] = yes ? 'yes' : 'no';
+    [...box.children].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    chkReport();
+  });
   $('snapClose').onclick = () => { $('snapSheet').hidden = true; };
   $('snapSheet').onclick = e => { if (e.target === $('snapSheet')) $('snapSheet').hidden = true; };
   document.querySelectorAll('#mChips button').forEach(b => b.onclick = () => setMoment(b.dataset.m));
