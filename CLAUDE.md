@@ -35,3 +35,4 @@ A tiny phone web app: shows the song currently playing on Spotify as a card. Swi
 
 - Discovery/like features (branch `feature/discovery-mode`) are untested against live Spotify: `POST /me/playlists`, `GET /playlists/{id}/items`, `GET /search` (limit 10), `PUT /me/player/play` with `position_ms` and `PUT /me/player/pause`. Not built: shared mode with a friend (needs a server).
 
+- v18: Swipe plays by itself through the Spotify Web Playback SDK (`web`, `loadWebPlayer()`, `webDevice()`, `playOnWeb()`), so the Spotify app needn't be open. Order: device already active → Swipe's own player → other listed device → `wakeSpotify()` as a last resort. Needs scopes `streaming user-read-email user-read-private` (re-login toast if missing) and Premium. iPhone needs a tap first (`activateElement()` on the first click). Not verified on a real iPhone / home-screen app; playback may stop when the screen locks or Swipe is left.

@@ -355,7 +355,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v17</div>
+    <div id="ver">Swipe v18</div>
   </section>
 </main>
 
@@ -393,7 +393,8 @@
     'user-read-currently-playing', 'user-read-playback-state', 'user-modify-playback-state',
     'playlist-read-private', 'playlist-read-collaborative',
     'playlist-modify-private', 'playlist-modify-public',
-    'user-top-read', 'user-read-recently-played', 'user-library-read', 'user-library-modify'
+    'user-top-read', 'user-read-recently-played', 'user-library-read', 'user-library-modify',
+    'streaming', 'user-read-email', 'user-read-private'
   ].join(' ');
   const REDIRECT = location.origin + location.pathname;
   // Client ID of the app in the Spotify Developer Dashboard. It's a public value, not a secret.
@@ -554,6 +555,7 @@
   function logout() {
     ['access', 'refresh', 'expires', 'scope'].forEach(store.del);
     saved = null;
+    web.player?.disconnect(); web.id = null;
     stopPolling(); dPause();
     show('login');
   }
@@ -779,6 +781,63 @@
       </div>`;
   }
 
+  // ---------- Swipe as its own player (Spotify Web Playback SDK) ----------
+  // Lets songs play inside Swipe when the Spotify app isn't open. Needs Premium and the 'streaming' permission.
+  const WEB_SCOPES = ['streaming', 'user-read-email', 'user-read-private'];
+  const web = { player: null, id: null, loading: false, failed: '' };
+  function loadWebPlayer() {
+    if (web.loading || !hasScopes(...WEB_SCOPES)) return;
+    web.loading = true;
+    window.onSpotifyWebPlaybackSDKReady = () => {
+      const p = new Spotify.Player({
+        name: 'Swipe', volume: 1, enableMediaSession: true,
+        getOAuthToken: cb => { accessToken().then(cb).catch(() => {}); }
+      });
+      p.addListener('ready', ({ device_id }) => { web.id = device_id; web.failed = ''; });
+      p.addListener('not_ready', () => { web.id = null; });
+      p.addListener('initialization_error', ({ message }) => { web.failed = message || 'init'; });
+      p.addListener('authentication_error', ({ message }) => { web.failed = message || 'auth'; });
+      p.addListener('account_error', () => { web.failed = 'premium'; });
+      p.addListener('autoplay_failed', () => toast('האייפון עצר את הנגינה. לחץ כדי להתחיל', () => { p.activateElement(); p.resume(); }, 'נגן'));
+      web.player = p;
+      p.connect();
+    };
+    const s = document.createElement('script');
+    s.src = 'https://sdk.scdn.co/spotify-player.js';
+    s.onerror = () => { web.loading = false; s.remove(); };   // offline: try again on the next play
+    document.head.appendChild(s);
+  }
+  // iPhone only allows sound that was unlocked by a tap, so unlock on the first tap after the player exists.
+  let webUnlocked = false;
+  document.addEventListener('click', () => {
+    if (webUnlocked || !web.player) return;
+    webUnlocked = true;
+    try { Promise.resolve(web.player.activateElement()).catch(() => {}); } catch {}
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && web.player && !web.id) web.player.connect(); });
+
+  // Device id of Swipe's own player, waiting a little if it is still connecting. null if unavailable.
+  async function webDevice() {
+    loadWebPlayer();
+    for (let i = 0; i < 16 && web.loading && !web.id && !web.failed; i++) await new Promise(r => setTimeout(r, 500));
+    return web.id;
+  }
+  // Explains why nothing can play. Returns true if it showed something.
+  function explainNoPlayer() {
+    if (!hasScopes(...WEB_SCOPES)) { toast('כדי לנגן ישר מ־Swipe צריך להתחבר מחדש פעם אחת', startLogin, 'התחברות'); return true; }
+    if (web.failed === 'premium') { toast('כדי לנגן ישר מ־Swipe צריך חשבון Spotify Premium'); return true; }
+    return false;
+  }
+  // Runs a play/transfer request on Swipe's own player. A brand new device can answer 404 for a moment, so retry.
+  async function playOnWeb(path, body) {
+    const id = await webDevice();
+    if (!id) return false;
+    for (let i = 0; i < 4; i++) {
+      try { await api(path(id), { method: 'PUT', body: JSON.stringify(body(id)) }); return true; }
+      catch (e) { if (e.status !== 404 || i === 3) throw e; await new Promise(r => setTimeout(r, 1000)); }
+    }
+  }
+
   // ---------- now playing ----------
   async function poll() {
     if (busy) return;
@@ -844,7 +903,7 @@
     setHeader();
     drawProg();
     if (!current) {
-      stage.insertAdjacentHTML('beforeend', '<div class="empty"><b>שום דבר לא מתנגן כרגע</b>פתח את ספוטיפיי והפעל פלייליסט שלך,<br>או בחר פלייליסט בלשונית „הספרייה שלך"</div>');
+      stage.insertAdjacentHTML('beforeend', '<div class="empty"><b>שום דבר לא מתנגן כרגע</b>בחר פלייליסט בלשונית „ספרייה" ולחץ על נגן</div>');
       $('hint').textContent = '';
       return;
     }
@@ -923,7 +982,13 @@
     const wasPlaying = playing;
     try {
       if (wasPlaying) await api('/me/player/pause', { method: 'PUT' });
-      else await api('/me/player/play', { method: 'PUT' });
+      else {
+        try { await api("/me/player/play", { method: "PUT" }); }
+        catch (e) {
+          if (e.status !== 404) throw e;
+          if (!await playOnWeb(() => "/me/player", d => ({ device_ids: [d], play: true }))) { if (explainNoPlayer()) return; throw e; }
+        }
+      }
       setPlaying(!wasPlaying);
     } catch { toast('העצירה נכשלה – ודא שספוטיפיי פתוח'); }
   }
@@ -974,13 +1039,19 @@
   }
 
   async function playPlaylist(id) {
+    const ctx = { context_uri: 'spotify:playlist:' + id };
     try {
-      await api('/me/player/play', { method: 'PUT', body: JSON.stringify({ context_uri: 'spotify:playlist:' + id }) });
+      try { await api('/me/player/play', { method: 'PUT', body: JSON.stringify(ctx) }); }
+      catch (e) {
+        if (e.status !== 404) throw e;   // 404 = Spotify isn't open anywhere, so play in Swipe itself
+        if (!await playOnWeb(d => `/me/player/play?device_id=${enc(d)}`, () => ctx)) {
+          if (!explainNoPlayer()) toast('הנגן של Swipe לא נטען. פתח את ספוטיפיי ונסה שוב');
+          return;
+        }
+      }
       current = null;
       show('player');
-    } catch (e) {
-      toast(e.status === 404 ? 'פתח את ספוטיפיי במכשיר כלשהו ונגן משהו, ואז נסה שוב' : 'ההפעלה נכשלה');
-    }
+    } catch (e) { errToast('ההפעלה נכשלה', e); }
   }
 
   // ---------- shared helpers for the moments + snapshot features ----------
@@ -1242,7 +1313,7 @@
     if (!pick || !pick.sq) pick = null;
     D.secs = Math.max(5, Math.min(60, Number($('dSecs').value) || 20));
     D.type = $('dType').value;
-    D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.waiting = false;
+    D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.onWeb = false; D.waiting = false;
     store.del('lfmKey');   // forget any Last.fm key saved by older versions
     $('dStartBtn').disabled = true;
     try {
@@ -1325,26 +1396,32 @@
     if (el) el.textContent = dbgLines.join('\n');
   }
 
-  // Find a Spotify Connect device (the phone app) to send playback commands to.
+  // Where to play: a device that is already active, else Swipe's own player, else any other listed device.
   async function findDevice() {
+    D.onWeb = false;
     try {
       const ds = (await api('/me/player/devices'))?.devices || [];
       dbg('מכשירים: ' + (ds.map(x => `${x.name} (${x.type}${x.is_active ? ', פעיל' : ''})`).join(' | ') || 'אין'));
-      const d = ds.find(x => x.is_active) || ds.find(x => /smartphone|tablet/i.test(x.type)) || ds[0];
+      const active = ds.find(x => x.is_active);
+      const own = active ? null : await webDevice();
+      const d = active || (own && { id: own, name: 'Swipe' }) || ds.find(x => /smartphone|tablet/i.test(x.type)) || ds[0];
       D.deviceName = d?.name || '';
+      D.onWeb = !!d && d.id === web.id;
       return d?.id || null;
     } catch (e) { dbg(`שגיאה בחיפוש מכשירים: ${e.status || ''} ${e.message}`); return null; }
   }
   // Sends the play command, then checks with Spotify that this track really is playing.
   // Returns true (playing), false (not playing / no device) or 'error' (already reported).
   async function startOnDevice(t, start, seq) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const tries = D.onWeb ? 3 : web.id ? 1 : 2;   // with Swipe's player ready, don't wait long for a sleeping app
+    for (let attempt = 0; attempt < tries; attempt++) {
       try {
-        if (attempt === 1) await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [D.device], play: false }) });
+        if (attempt > 0) await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [D.device], play: false }) });
         await api(`/me/player/play?device_id=${enc(D.device)}`, { method: 'PUT', body: JSON.stringify({ uris: [t.uri], position_ms: start }) });
         dbg(`נשלחה פקודת השמעה אל ${D.deviceName} (ניסיון ${attempt + 1})`);
       } catch (e) {
         dbg(`שגיאת השמעה: ${e.status || ''} ${e.message}`);
+        if (e.status === 404 && attempt < tries - 1) { await new Promise(r => setTimeout(r, 1000)); if (seq !== D.seq) return true; continue; }
         if (e.status === 404) return false;
         errToast('ההשמעה נכשלה', e);
         return 'error';
@@ -1377,21 +1454,34 @@
   async function dPlay(t, from) {
     const seq = D.seq;
     const start = from ?? Math.max(0, Math.min(Math.floor(t.duration * 0.4), t.duration - D.secs * 1000 - 3000));
-    $('dHint').textContent = 'מתחבר לספוטיפיי…';
     dbg('מתחיל: ' + t.name);
+    if (D.onWeb && D.device !== web.id) D.device = null;   // Swipe's player reconnected under a new id
     if (!D.device) D.device = await findDevice();
     if (seq !== D.seq) return;
-    if (!D.device) { wakeSpotify(); return; }
-    const res = await startOnDevice(t, start, seq);
+    let res = D.device ? await startOnDevice(t, start, seq) : false;
     if (seq !== D.seq) return;
+    if (!res && !D.onWeb) {
+      // The Spotify app is closed or asleep: play inside Swipe instead of sending the user there.
+      const id = await webDevice();
+      if (seq !== D.seq) return;
+      if (id) {
+        D.device = id; D.deviceName = 'Swipe'; D.onWeb = true;
+        res = await startOnDevice(t, start, seq);
+        if (seq !== D.seq) return;
+      }
+    }
     if (res === 'error') return;
     if (!res) {
-      const name = D.deviceName ? ` (${D.deviceName})` : '';
-      D.device = null;
-      wakeSpotify(`ספוטיפיי לא התחילה להשמיע${name}. פותח אותה – נגן בה שיר כלשהו וחזור לכאן`);
+      const wasWeb = D.onWeb;
+      D.device = null; D.onWeb = false;
+      if (wasWeb) toast('השיר לא התחיל. לחץ כדי לנסות שוב', () => {
+        try { web.player?.activateElement(); } catch {}
+        if (D.cur) { D.seq++; dPlay(D.cur, start); }
+      }, 'נגן');
+      else if (!explainNoPlayer()) wakeSpotify();
       return;
     }
-    $('dHint').textContent = `מנגן ב־${D.deviceName || 'ספוטיפיי'} · ימינה = אהבתי · שמאלה = ${D.removeSrc ? 'הסרה' : 'הבא'}`;
+    setPlaying(true);
     D.pos = start;
     runBar();
     D.timer = setTimeout(() => {
@@ -1618,6 +1708,7 @@
     if (!store.get('refresh')) { show('login'); return; }
     try {
       me = await api('/me');
+      loadWebPlayer();
       show('player');
     } catch (e) {
       toast('ההתחברות פגה, התחבר שוב');
