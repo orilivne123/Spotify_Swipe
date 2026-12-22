@@ -357,7 +357,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v20</div>
+    <div id="ver">Swipe v21</div>
   </section>
 </main>
 
@@ -822,6 +822,8 @@
       makeWebPlayer();
       if (!web.player) return;
       if (web.failed && !web.id) { web.failed = ''; web.player.connect(); }
+      // Twice on purpose: the SDK's first call only prepares the audio element, the next one turns the audio output on.
+      Promise.resolve(web.player.activateElement()).catch(() => {});
       Promise.resolve(web.player.activateElement()).catch(() => {});
     } catch (e) { web.why = 'tap: ' + e.message; }
   }
@@ -875,6 +877,16 @@
       await new Promise(r => setTimeout(r, 500));
     }
     return false;
+  }
+  // The song moves in Swipe, but only the user can tell if it's audible. Offered once per visit.
+  let soundHelped = false;
+  function soundHelp() {
+    if (soundHelped) return;
+    soundHelped = true;
+    toast('מתנגן ב־Swipe. לא שומעים?', () => {
+      try { web.player.setVolume(1); web.player.activateElement(); web.player.resume(); } catch {}
+      toast('אם עדיין שקט: בטל מצב שקט בצד האייפון והגבר את הווליום', null, null, 12000);
+    }, 'הפעל צליל', 12000);
   }
   // iPhone blocked the sound: one tap on this button starts it, because resume() then runs inside the tap.
   function askTap(onPlaying) {
@@ -1029,15 +1041,13 @@
     const wasPlaying = playing;
     try {
       if (wasPlaying) await api('/me/player/pause', { method: 'PUT' });
-      else {
-        try { await api("/me/player/play", { method: "PUT" }); }
-        catch (e) {
-          if (e.status !== 404) throw e;
-          if (!await playOnWeb(() => "/me/player", d => ({ device_ids: [d], play: true }))) { if (explainNoPlayer()) return; throw e; }
-        }
+      else if (await playOnWeb(() => '/me/player', d => ({ device_ids: [d], play: true }))) {
+        webSounds().then(ok => { if (ok) soundHelp(); else if (playing || web.blocked) askTap(); });
       }
+      else if (explainNoPlayer()) return;
+      else await api('/me/player/play', { method: 'PUT' });
       setPlaying(!wasPlaying);
-    } catch { toast('העצירה נכשלה – ודא שספוטיפיי פתוח'); }
+    } catch (e) { if (e.status === 404) webFail(); else errToast(wasPlaying ? 'העצירה נכשלה' : 'ההפעלה נכשלה', e); }
   }
 
   async function prev() {
@@ -1085,8 +1095,7 @@
     } catch { box.textContent = 'לא הצלחתי לטעון את הפלייליסטים'; }
   }
 
-  // Starts music right away. If Spotify is really playing somewhere, it stays there; otherwise Swipe plays it itself.
-  // (An app that is only "active" but paused is often asleep on iPhone and ignores the command, so it isn't used.)
+  // Starts music right away, in Swipe itself.
   async function liveDevice() {
     const s = await api('/me/player').catch(() => null);
     return s?.is_playing && s.device?.id ? s.device : null;
@@ -1094,15 +1103,17 @@
   async function playNow(body) {
     const path = d => `/me/player/play?device_id=${enc(d)}`;
     try {
-      const live = await liveDevice();
-      if (live && live.id !== web.id) {
-        try { await api(path(live.id), { method: 'PUT', body: JSON.stringify(body) }); return true; }
-        catch (e) { if (e.status !== 404) throw e; }
+      // Always Swipe itself first: Spotify keeps reporting a closed app as "playing", so it can't be trusted.
+      if (await playOnWeb(path, () => body)) {
+        webSounds(body.uris?.[0]).then(ok => { if (ok) soundHelp(); else if (playing || web.blocked) askTap(); });
+        return true;
       }
-      if (await playOnWeb(path, () => body)) { webSounds(body.uris?.[0]).then(ok => { if (!ok && (playing || web.blocked)) askTap(); }); return true; }
       if (explainNoPlayer()) return false;
-      webFail();
-      return false;
+      const live = await liveDevice();
+      if (!live) { webFail(); return false; }
+      await api(path(live.id), { method: 'PUT', body: JSON.stringify(body) });
+      toast(`נשלח אל ${live.name}. הנגן של Swipe לא זמין (${web.why || '?'})`, null, null, 20000);
+      return true;
     } catch (e) {
       if (e.status === 404) webFail();
       else errToast('ההפעלה נכשלה', e);
@@ -1467,19 +1478,14 @@
     if (el) el.textContent = dbgLines.join('\n');
   }
 
-  // Where to play: a device that is already active, else Swipe's own player, else any other listed device.
+  // Where to play: Swipe's own player; another device only if Swipe's player isn't available.
   async function findDevice() {
-    D.onWeb = false;
-    try {
-      const ds = (await api('/me/player/devices'))?.devices || [];
-      dbg('מכשירים: ' + (ds.map(x => `${x.name} (${x.type}${x.is_active ? ', פעיל' : ''})`).join(' | ') || 'אין'));
-      const active = await liveDevice();   // playing right now, not just listed as active
-      const own = active ? null : await webDevice();
-      const d = active || (own && { id: own, name: 'Swipe' }) || ds.find(x => x.is_active) || ds.find(x => /smartphone|tablet/i.test(x.type)) || ds[0];
-      D.deviceName = d?.name || '';
-      D.onWeb = !!d && d.id === web.id;
-      return d?.id || null;
-    } catch (e) { dbg(`שגיאה בחיפוש מכשירים: ${e.status || ''} ${e.message}`); return null; }
+    const own = await webDevice();
+    D.onWeb = !!own;
+    if (own) { D.deviceName = 'Swipe'; return own; }
+    const live = await liveDevice();
+    D.deviceName = live?.name || '';
+    return live?.id || null;
   }
   // Sends the play command, then checks with Spotify that this track really is playing.
   // Returns true (playing), false (not playing / no device) or 'error' (already reported).
@@ -1537,6 +1543,7 @@
       return;
     }
     dRun(start, seq);
+    if (D.onWeb) soundHelp();
   }
   function dRun(start, seq) {
     setPlaying(true);
