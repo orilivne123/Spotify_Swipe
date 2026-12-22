@@ -357,7 +357,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v19</div>
+    <div id="ver">Swipe v20</div>
   </section>
 </main>
 
@@ -445,7 +445,7 @@
 
   // ---------- toast ----------
   let toastTimer;
-  function toast(msg, undoFn, label) {
+  function toast(msg, undoFn, label, ms) {
     $('toastMsg').textContent = msg;
     const u = $('undoBtn');
     u.textContent = label || 'ביטול';
@@ -453,7 +453,7 @@
     u.onclick = undoFn ? () => { hideToast(); undoFn(); } : null;
     $('toast').classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, undoFn ? 6000 : 3000);
+    toastTimer = setTimeout(hideToast, ms || (undoFn ? 6000 : 3000));
   }
   function hideToast() { $('toast').classList.remove('on'); }
   // error toast that shows the real reason (status + Spotify's message) and stays longer
@@ -785,63 +785,104 @@
 
   // ---------- Swipe as its own player (Spotify Web Playback SDK) ----------
   // Lets songs play inside Swipe when the Spotify app isn't open. Needs Premium and the 'streaming' permission.
+  // iPhone rule: the player must be CREATED inside a tap (not when the page loads), or it stays silent.
   const WEB_SCOPES = ['streaming', 'user-read-email', 'user-read-private'];
-  const web = { player: null, id: null, loading: false, failed: '' };
+  const web = { player: null, id: null, loading: false, sdk: false, failed: '', blocked: false };
+  const webErr = (kind, m) => { web.failed = kind; web.why = `${kind}: ${m || ''}`; };
   function loadWebPlayer() {
     if (web.loading || !hasScopes(...WEB_SCOPES)) return;
     web.loading = true;
-    window.onSpotifyWebPlaybackSDKReady = () => {
-      const p = new Spotify.Player({
-        name: 'Swipe', volume: 1, enableMediaSession: true,
-        getOAuthToken: cb => { accessToken().then(cb).catch(() => {}); }
-      });
-      p.addListener('ready', ({ device_id }) => { web.id = device_id; web.failed = ''; });
-      p.addListener('not_ready', () => { web.id = null; });
-      p.addListener('initialization_error', ({ message }) => { web.failed = message || 'init'; });
-      p.addListener('authentication_error', ({ message }) => { web.failed = message || 'auth'; });
-      p.addListener('account_error', () => { web.failed = 'premium'; });
-      p.addListener('autoplay_failed', () => toast('האייפון עצר את הנגינה. לחץ כדי להתחיל', () => { p.activateElement(); p.resume(); }, 'נגן'));
-      web.player = p;
-      p.connect();
-    };
+    window.onSpotifyWebPlaybackSDKReady = () => { web.sdk = true; };
     const s = document.createElement('script');
     s.src = 'https://sdk.scdn.co/spotify-player.js';
-    s.onerror = () => { web.loading = false; s.remove(); };   // offline: try again on the next play
+    s.onerror = () => { web.loading = false; web.why = 'script'; s.remove(); };   // offline: try again on the next play
     document.head.appendChild(s);
   }
-  // iPhone only allows sound that was unlocked by a tap, so unlock on the first tap after the player exists.
-  let webUnlocked = false;
-  document.addEventListener('click', () => {
-    if (webUnlocked || !web.player) return;
-    webUnlocked = true;
-    try { Promise.resolve(web.player.activateElement()).catch(() => {}); } catch {}
-  }, true);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !web.player) return;
-    webUnlocked = false;   // iPhone may lock the sound again while Swipe is in the background
-    if (!web.id) web.player.connect();
-  });
+  function makeWebPlayer() {
+    if (web.player || !web.sdk) return;
+    const p = new Spotify.Player({
+      name: 'Swipe', volume: 1, enableMediaSession: true,
+      getOAuthToken: cb => { accessToken().then(cb).catch(() => {}); }
+    });
+    p.addListener('ready', ({ device_id }) => { web.id = device_id; web.failed = ''; web.why = ''; });
+    p.addListener('not_ready', () => { web.id = null; });
+    p.addListener('initialization_error', e => webErr('init', e?.message));
+    p.addListener('authentication_error', e => webErr('auth', e?.message));
+    p.addListener('account_error', e => webErr('premium', e?.message));
+    p.addListener('playback_error', e => { web.why = 'playback: ' + (e?.message || ''); });
+    p.addListener('autoplay_failed', () => { web.blocked = true; web.why = 'autoplay'; });
+    web.player = p;
+    p.connect();
+  }
+  // Runs synchronously inside every tap: creates the player the first time, and keeps the sound unlocked after that.
+  function unlockSound() {
+    if (!store.get('refresh')) return;
+    try {
+      loadWebPlayer();
+      makeWebPlayer();
+      if (!web.player) return;
+      if (web.failed && !web.id) { web.failed = ''; web.player.connect(); }
+      Promise.resolve(web.player.activateElement()).catch(() => {});
+    } catch (e) { web.why = 'tap: ' + e.message; }
+  }
+  document.addEventListener('click', unlockSound, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') unlockSound(); }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && web.player && !web.id) web.player.connect(); });
+  // Ask iPhone to treat Swipe as a music app, so the silent switch doesn't mute it (iOS 17+; ignored elsewhere).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 
   // Device id of Swipe's own player, waiting a little if it is still connecting. null if unavailable.
   async function webDevice() {
     loadWebPlayer();
-    for (let i = 0; i < 16 && web.loading && !web.id && !web.failed; i++) await new Promise(r => setTimeout(r, 500));
+    for (let i = 0; i < 24 && web.loading && !web.id && !web.failed; i++) {
+      makeWebPlayer();   // only if the script arrived after the tap
+      await new Promise(r => setTimeout(r, 500));
+    }
+    if (!web.id && !web.why) web.why = web.sdk ? 'connect' : 'script';
     return web.id;
   }
   // Explains why nothing can play. Returns true if it showed something.
   function explainNoPlayer() {
-    if (!hasScopes(...WEB_SCOPES)) { toast('כדי לנגן ישר מ־Swipe צריך להתחבר מחדש פעם אחת', startLogin, 'התחברות'); return true; }
-    if (web.failed === 'premium') { toast('כדי לנגן ישר מ־Swipe צריך חשבון Spotify Premium'); return true; }
+    if (!hasScopes(...WEB_SCOPES) || web.failed === 'auth') { toast('כדי לנגן ישר מ־Swipe צריך להתחבר מחדש פעם אחת', startLogin, 'התחברות', 20000); return true; }
+    if (web.failed === 'premium') { toast('כדי לנגן ישר מ־Swipe צריך חשבון Spotify Premium', null, null, 9000); return true; }
     return false;
   }
+  const webFail = () => toast(`הנגן של Swipe לא הצליח להשמיע (${web.why || 'no sound'})`, null, null, 20000);
   // Runs a play/transfer request on Swipe's own player. A brand new device can answer 404 for a moment, so retry.
   async function playOnWeb(path, body) {
     const id = await webDevice();
     if (!id) return false;
+    web.blocked = false;
     for (let i = 0; i < 4; i++) {
       try { await api(path(id), { method: 'PUT', body: JSON.stringify(body(id)) }); return true; }
       catch (e) { if (e.status !== 404 || i === 3) throw e; await new Promise(r => setTimeout(r, 1000)); }
     }
+  }
+  // Is Swipe's player really moving? Spotify's server says "playing" even when iPhone blocked the sound, so ask the player.
+  async function webSounds(uri) {
+    let last = null;
+    for (let i = 0; i < 14 && !web.blocked; i++) {
+      const s = await Promise.resolve(web.player.getCurrentState()).catch(() => null);
+      const tr = s?.track_window?.current_track;
+      const right = !uri || tr?.uri === uri || tr?.linked_from?.uri === uri;
+      if (s && right && !s.paused) {
+        if (last !== null && s.position > last) return true;
+        last = s.position;
+      } else {
+        last = null;
+        if (s && right && i === 5) Promise.resolve(web.player.resume()).catch(() => {});
+      }
+      await new Promise(r => setTimeout(r, 500));
+    }
+    return false;
+  }
+  // iPhone blocked the sound: one tap on this button starts it, because resume() then runs inside the tap.
+  function askTap(onPlaying) {
+    toast('האייפון חסם את הצליל. לחץ כדי להשמיע', async () => {
+      web.blocked = false;
+      try { web.player.activateElement(); web.player.resume(); } catch {}
+      if (await webSounds()) { setPlaying(true); onPlaying?.(); } else webFail();
+    }, 'נגן', 20000);
   }
 
   // ---------- now playing ----------
@@ -1058,12 +1099,12 @@
         try { await api(path(live.id), { method: 'PUT', body: JSON.stringify(body) }); return true; }
         catch (e) { if (e.status !== 404) throw e; }
       }
-      if (await playOnWeb(path, () => body)) return true;
+      if (await playOnWeb(path, () => body)) { webSounds(body.uris?.[0]).then(ok => { if (!ok && (playing || web.blocked)) askTap(); }); return true; }
       if (explainNoPlayer()) return false;
-      await api('/me/player/play', { method: 'PUT', body: JSON.stringify(body) });
-      return true;
+      webFail();
+      return false;
     } catch (e) {
-      if (e.status === 404) toast('הנגן של Swipe לא נטען. פתח את ספוטיפיי ונסה שוב');
+      if (e.status === 404) webFail();
       else errToast('ההפעלה נכשלה', e);
       return false;
     }
@@ -1343,7 +1384,7 @@
     if (!pick || !pick.sq) pick = null;
     D.secs = Math.max(5, Math.min(60, Number($('dSecs').value) || 20));
     D.type = $('dType').value;
-    D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.onWeb = false; D.waiting = false;
+    D.queue = []; D.seen = new Set(); D.kept = 0; D.heard = 0; D.cur = null; D.device = null; D.onWeb = false;
     store.del('lfmKey');   // forget any Last.fm key saved by older versions
     $('dStartBtn').disabled = true;
     try {
@@ -1443,6 +1484,7 @@
   // Sends the play command, then checks with Spotify that this track really is playing.
   // Returns true (playing), false (not playing / no device) or 'error' (already reported).
   async function startOnDevice(t, start, seq) {
+    web.blocked = false;
     const tries = D.onWeb ? 3 : web.id ? 1 : 2;   // with Swipe's player ready, don't wait long for a sleeping app
     for (let attempt = 0; attempt < tries; attempt++) {
       try {
@@ -1456,6 +1498,7 @@
         errToast('ההשמעה נכשלה', e);
         return 'error';
       }
+      if (D.onWeb) return await webSounds(t.uri) || seq !== D.seq;
       for (let i = 0; i < 5; i++) {
         await new Promise(r => setTimeout(r, 800));
         if (seq !== D.seq) return true;
@@ -1466,21 +1509,6 @@
     }
     return false;
   }
-  // No device available: open the Spotify app, then retry automatically when the user comes back.
-  function wakeSpotify(msg) {
-    D.waiting = true;
-    $('dHint').textContent = 'ספוטיפיי לא מנגנת – פותח אותה…';
-    toast(msg || 'פותח את ספוטיפיי… אחרי שהיא נפתחת, חזור לכאן');
-    setTimeout(() => { location.href = 'spotify://'; }, 700);
-  }
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !D.waiting || !D.cur) return;
-    D.waiting = false;
-    for (let i = 0; i < 5 && !D.device; i++) { await new Promise(r => setTimeout(r, 1500)); D.device = await findDevice(); }
-    if (D.device) { D.seq++; dPlay(D.cur); }
-    else toast('ספוטיפיי עדיין לא זמינה – נגן בה שיר כלשהו וחזור לכאן');
-  });
-
   async function dPlay(t, from) {
     const seq = D.seq;
     const start = from ?? Math.max(0, Math.min(Math.floor(t.duration * 0.4), t.duration - D.secs * 1000 - 3000));
@@ -1503,14 +1531,14 @@
     if (res === 'error') return;
     if (!res) {
       const wasWeb = D.onWeb;
+      if (wasWeb && web.id) { askTap(() => { if (seq === D.seq) dRun(start, seq); }); return; }
       D.device = null; D.onWeb = false;
-      if (wasWeb) toast('השיר לא התחיל. לחץ כדי לנסות שוב', () => {
-        try { web.player?.activateElement(); } catch {}
-        if (D.cur) { D.seq++; dPlay(D.cur, start); }
-      }, 'נגן');
-      else if (!explainNoPlayer()) wakeSpotify();
+      if (!explainNoPlayer()) webFail();
       return;
     }
+    dRun(start, seq);
+  }
+  function dRun(start, seq) {
     setPlaying(true);
     D.pos = start;
     runBar();
