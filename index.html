@@ -137,6 +137,8 @@
   /* library rows */
   .list { display: flex; flex-direction: column; gap: 4px; }
   .row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-radius: 6px; }
+  .row .tap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+  .row .tap:active { opacity: .6; }
   .row img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: var(--high); flex: none; }
   .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8824rem; font-weight: 600; }
   .row .nm small { display: block; color: var(--muted); font-size: 0.7647rem; font-weight: 400; margin-top: 2px; }
@@ -355,7 +357,7 @@
   <!-- Stats -->
   <section id="stats" class="screen">
     <div id="statsBody"></div>
-    <div id="ver">Swipe v18</div>
+    <div id="ver">Swipe v19</div>
   </section>
 </main>
 
@@ -814,7 +816,11 @@
     webUnlocked = true;
     try { Promise.resolve(web.player.activateElement()).catch(() => {}); } catch {}
   }, true);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && web.player && !web.id) web.player.connect(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !web.player) return;
+    webUnlocked = false;   // iPhone may lock the sound again while Swipe is in the background
+    if (!web.id) web.player.connect();
+  });
 
   // Device id of Swipe's own player, waiting a little if it is still connecting. null if unavailable.
   async function webDevice() {
@@ -1038,21 +1044,45 @@
     } catch { box.textContent = 'לא הצלחתי לטעון את הפלייליסטים'; }
   }
 
-  async function playPlaylist(id) {
-    const ctx = { context_uri: 'spotify:playlist:' + id };
-    try {
-      try { await api('/me/player/play', { method: 'PUT', body: JSON.stringify(ctx) }); }
-      catch (e) {
-        if (e.status !== 404) throw e;   // 404 = Spotify isn't open anywhere, so play in Swipe itself
-        if (!await playOnWeb(d => `/me/player/play?device_id=${enc(d)}`, () => ctx)) {
-          if (!explainNoPlayer()) toast('הנגן של Swipe לא נטען. פתח את ספוטיפיי ונסה שוב');
-          return;
-        }
-      }
-      current = null;
-      show('player');
-    } catch (e) { errToast('ההפעלה נכשלה', e); }
+  // Starts music right away. If Spotify is really playing somewhere, it stays there; otherwise Swipe plays it itself.
+  // (An app that is only "active" but paused is often asleep on iPhone and ignores the command, so it isn't used.)
+  async function liveDevice() {
+    const s = await api('/me/player').catch(() => null);
+    return s?.is_playing && s.device?.id ? s.device : null;
   }
+  async function playNow(body) {
+    const path = d => `/me/player/play?device_id=${enc(d)}`;
+    try {
+      const live = await liveDevice();
+      if (live && live.id !== web.id) {
+        try { await api(path(live.id), { method: 'PUT', body: JSON.stringify(body) }); return true; }
+        catch (e) { if (e.status !== 404) throw e; }
+      }
+      if (await playOnWeb(path, () => body)) return true;
+      if (explainNoPlayer()) return false;
+      await api('/me/player/play', { method: 'PUT', body: JSON.stringify(body) });
+      return true;
+    } catch (e) {
+      if (e.status === 404) toast('הנגן של Swipe לא נטען. פתח את ספוטיפיי ונסה שוב');
+      else errToast('ההפעלה נכשלה', e);
+      return false;
+    }
+  }
+  async function playPlaylist(id) {
+    if (!await playNow({ context_uri: 'spotify:playlist:' + id })) return;
+    current = null;
+    show('player');
+  }
+  // A tap on a song in any list plays it, then the songs below it.
+  async function playRow(el) {
+    const all = [...(el.closest('.list') || el.parentElement).querySelectorAll('[data-uri]')];
+    const uris = all.slice(all.indexOf(el)).map(x => x.dataset.uri);
+    if (await playNow({ uris })) toast('מתנגן: ' + el.dataset.name);
+  }
+  document.addEventListener('click', e => { const el = e.target.closest('[data-uri]'); if (el) playRow(el); });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-uri]')) { e.preventDefault(); playRow(e.target); }
+  });
 
   // ---------- shared helpers for the moments + snapshot features ----------
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1079,8 +1109,8 @@
     };
   }
   function trackRow(t, extra = '') {
-    return `<div class="row"><img src="${esc(t.image)}" alt="">
-      <div class="nm">${esc(t.name)}<small>${esc(t.artists)}</small>${extra}</div>
+    return `<div class="row"><div class="tap" role="button" tabindex="0" data-uri="${esc(t.uri)}" data-name="${esc(t.name)}"><img src="${esc(t.image)}" alt="">
+      <div class="nm">${esc(t.name)}<small>${esc(t.artists)}</small>${extra}</div></div>
       ${t.url ? `<a class="olink" href="${esc(t.url)}" target="_blank" rel="noopener">פתח ב־Spotify</a>` : ''}</div>`;
   }
   // a box asking to log in again, used when a feature needs a permission this login doesn't have
@@ -1402,9 +1432,9 @@
     try {
       const ds = (await api('/me/player/devices'))?.devices || [];
       dbg('מכשירים: ' + (ds.map(x => `${x.name} (${x.type}${x.is_active ? ', פעיל' : ''})`).join(' | ') || 'אין'));
-      const active = ds.find(x => x.is_active);
+      const active = await liveDevice();   // playing right now, not just listed as active
       const own = active ? null : await webDevice();
-      const d = active || (own && { id: own, name: 'Swipe' }) || ds.find(x => /smartphone|tablet/i.test(x.type)) || ds[0];
+      const d = active || (own && { id: own, name: 'Swipe' }) || ds.find(x => x.is_active) || ds.find(x => /smartphone|tablet/i.test(x.type)) || ds[0];
       D.deviceName = d?.name || '';
       D.onWeb = !!d && d.id === web.id;
       return d?.id || null;
